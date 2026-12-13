@@ -31,7 +31,7 @@ namespace Freeserf
     public static class UserConfig
     {
         // Game
-        const Option DefaultOptions = Option.MessagesImportant | Option.MessagesAll | Option.MessagesMost | Option.MessagesFew;
+        const Option DefaultOptions = Option.MessagesImportant | Option.MessagesAll | Option.MessagesMost | Option.MessagesFew | Option.NextGenControls;
         const DataSourceMixed.DataUsage DefaultGraphicDataUsage = DataSourceMixed.DataUsage.PreferDos;
         const DataSourceMixed.DataUsage DefaultSoundDataUsage = DataSourceMixed.DataUsage.PreferDos;
         const DataSourceMixed.DataUsage DefaultMusicDataUsage = DataSourceMixed.DataUsage.PreferAmiga;
@@ -180,8 +180,14 @@ namespace Freeserf
 
                 // Game
                 const string game = "game";
-                if (int.TryParse(configFile.Value(game, "options", ((int)DefaultOptions).ToString()), out int options))
-                    Game.Options = (Option)options | Option.MessagesImportant; // MessagesImportant must be always set
+                // The options are saved by their names (e.g. "FastBuilding, FastMapClick"), older files may contain a number.
+                if (Enum.TryParse(configFile.Value(game, "options", ((int)DefaultOptions).ToString()), true, out Option options))
+                    Game.Options = options | Option.MessagesImportant; // MessagesImportant must be always set
+                // The next-gen controls have their own entry, so they are also on with older config files.
+                if (configFile.Value(game, "next_gen_controls", true))
+                    Game.Options |= Option.NextGenControls;
+                else
+                    Game.Options &= ~Option.NextGenControls;
                 Game.GraphicDataUsage = configFile.Value(game, "graphic_data_usage", DefaultGraphicDataUsage);
                 Game.SoundDataUsage = configFile.Value(game, "sound_data_usage", DefaultSoundDataUsage);
                 Game.MusicDataUsage = configFile.Value(game, "music_data_usage", DefaultMusicDataUsage);
@@ -260,6 +266,7 @@ namespace Freeserf
                 // Game
                 const string game = "game";
                 configFile.SetValue(game, "options", Game.Options);
+                configFile.SetValue(game, "next_gen_controls", Game.Options.HasFlag(Option.NextGenControls));
                 configFile.SetValue(game, "graphic_data_usage", Game.GraphicDataUsage);
                 configFile.SetValue(game, "sound_data_usage", Game.SoundDataUsage);
                 configFile.SetValue(game, "music_data_usage", Game.MusicDataUsage);

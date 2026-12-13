@@ -582,10 +582,15 @@ namespace Freeserf
                 gameView.Zoom = Math.Max(0.0f, gameView.Zoom - 0.5f);
         }
 
-        // Pinch to zoom on a trackpad (macOS). The zoom factor follows the fingers.
+        static bool NextGenControls => UserConfig.Game.Options.HasFlag(Option.NextGenControls);
+
+        // Next-gen controls drag the map with the middle button, conventional ones with the right button.
+        static MouseButtons DragButton => NextGenControls ? MouseButtons.Middle : MouseButtons.Right;
+
+        // Pinch to zoom on a trackpad (macOS, next-gen controls). The zoom factor follows the fingers.
         void OnMagnify(float magnification)
         {
-            if (gameView == null || magnification == 0.0f)
+            if (gameView == null || magnification == 0.0f || !NextGenControls)
                 return;
 
             try
@@ -603,11 +608,11 @@ namespace Freeserf
         float trackpadPanY = 0.0f;
         bool wheelZoomAllowed = true;
 
-        // Two-finger panning on a trackpad scrolls the map smoothly (macOS).
+        // Two-finger panning on a trackpad scrolls the map smoothly (macOS, next-gen controls).
         // A mouse wheel still zooms the map or scrolls lists.
         protected override void OnMouseScroll2D(Vector2D<int> position, float deltaX, float deltaY)
         {
-            if (gameView != null && MacTrackpad.TryGetPreciseScroll(out float panX, out float panY))
+            if (gameView != null && NextGenControls && MacTrackpad.TryGetPreciseScroll(out float panX, out float panY))
             {
                 try
                 {
@@ -873,14 +878,15 @@ namespace Freeserf
 
                 UpdateMouseState(buttons);
 
-                if (buttons.HasFlag(MouseButtons.Middle))
+                if (buttons.HasFlag(DragButton))
                 {
                     if (lastDragX == int.MinValue)
                         return;
 
-                    bool dragAllowed = gameView.NotifyDrag(position.X, position.Y, lastDragX - position.X, lastDragY - position.Y, Event.Button.Middle);
+                    var dragButton = NextGenControls ? Event.Button.Middle : ConvertMouseButtons(buttons);
+                    bool dragAllowed = gameView.NotifyDrag(position.X, position.Y, lastDragX - position.X, lastDragY - position.Y, dragButton);
 
-                    // lock the mouse if dragging with the middle button
+                    // lock the mouse while dragging
                     if (dragAllowed)
                     {
                         scrolled = true;
@@ -913,7 +919,7 @@ namespace Freeserf
             UpdateMouseState(button, false);
 
             // restore cursor from successful locked dragging
-            if (button.HasFlag(MouseButtons.Middle))
+            if (button.HasFlag(DragButton))
             {
                 lastDragX = int.MinValue;
                 lastDragY = int.MinValue;
@@ -967,8 +973,8 @@ namespace Freeserf
                 }
             }
 
-            // The map is dragged with the middle button.
-            if (button.HasFlag(MouseButtons.Middle))
+            // The map is dragged with the middle button (next-gen controls) or the right button.
+            if (button.HasFlag(DragButton))
             {
                 lastDragX = position.X;
                 lastDragY = position.Y;

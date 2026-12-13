@@ -238,7 +238,7 @@ namespace Freeserf.Test.Freeserf.Core
         {
             foreach (string text in new[] { Strings.Popup_FastMapclick, Strings.Popup_FastBuilding,
                 Strings.Popup_PathwayScrolling, Strings.Popup_InvertScrolling, Strings.Popup_HideMouseWhileScrolling,
-                Strings.Popup_ResetMouseAfterScrolling, Strings.Popup_SoundEffects })
+                Strings.Popup_ResetMouseAfterScrolling, Strings.Popup_NextGenControls, Strings.Popup_SoundEffects })
                 Assert.IsTrue(PopupBox.GetWrappedLabelLayout(text, 16, 12, 20, 29)
                     .All(line => line.X + line.Text.Length * 8 <= 112));
             foreach (string text in new[] { Strings.Popup_OrderedBuilding, Strings.Popup_BuildingStock })

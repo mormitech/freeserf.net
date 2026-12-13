@@ -54,6 +54,10 @@ namespace Freeserf
         FastMapClick = 0x0080,
         HideCursorWhileScrolling = 0x0100,
         ResetCursorAfterScrolling = 0x0200,
+        // Smooth map scrolling by pixels, the map is dragged with the middle mouse button,
+        // trackpads pan with two fingers and zoom by pinching (macOS).
+        // Without it the map is dragged with the right mouse button and scrolled by tiles.
+        NextGenControls = 0x0400,
         Default = 0x0039
     }
 

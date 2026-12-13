@@ -225,6 +225,7 @@
   <data name="Popup_QuitSave" xml:space="preserve"><value>Sich.</value><comment>Short label for saving and quitting in a three-choice row.</comment></data>
   <data name="Popup_QuitYes" xml:space="preserve"><value>Ja</value></data>
   <data name="Popup_RedVictory" xml:space="preserve"><value>DIE ROTEN SIEDLER LIEGEN UNEINHOLBAR IN FÜHRUNG</value></data>
+  <data name="Popup_NextGenControls" xml:space="preserve"><value>Moderne Steuerung</value></data>
   <data name="Popup_ResetMouseAfterScrolling" xml:space="preserve"><value>Maus danach zentrieren</value></data>
   <data name="Popup_ResourceAmountAboveAverage" xml:space="preserve"><value>Über mittel</value></data>
   <data name="Popup_ResourceAmountAverage" xml:space="preserve"><value>Durchschnitt</value></data>

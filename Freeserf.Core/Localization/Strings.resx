@@ -350,6 +350,9 @@
   <data name="Popup_RedVictory" xml:space="preserve">
     <value>THE RED SETTLERS HAVE GAINED THE SUPERIORITY</value>
   </data>
+  <data name="Popup_NextGenControls" xml:space="preserve">
+    <value>Next-gen controls</value>
+  </data>
   <data name="Popup_ResetMouseAfterScrolling" xml:space="preserve">
     <value>Reset mouse after scr.</value>
   </data>

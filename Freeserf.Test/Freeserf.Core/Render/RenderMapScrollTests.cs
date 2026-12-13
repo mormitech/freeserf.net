@@ -450,5 +450,33 @@ namespace Freeserf.Test.Freeserf.Core.Render
             Assert.AreEqual(10, pool.AssignNextFreeIndex(out reused));
             Assert.IsFalse(reused);
         }
+
+        [TestMethod]
+        public void Pan_ScrollsFullTilesAndKeepsThePixelRest()
+        {
+            var map = CreateMap(3, 4711);
+            var renderMap = CreateRenderMap(map, new FakeDataSource());
+            renderMap.ScrollTo(10, 10);
+
+            renderMap.Pan(5, 3);
+            Assert.AreEqual((10u, 10u, 5, 3), (renderMap.ScrollX, renderMap.ScrollY, renderMap.PanX, renderMap.PanY));
+
+            renderMap.Pan(30, 20); // 35, 23 -> one tile each, rest 3, 3
+            Assert.AreEqual((11u, 11u, 3, 3), (renderMap.ScrollX, renderMap.ScrollY, renderMap.PanX, renderMap.PanY));
+
+            renderMap.Pan(-10, -10); // -7, -7 -> one tile back each, rest 25, 13
+            Assert.AreEqual((10u, 10u, 25, 13), (renderMap.ScrollX, renderMap.ScrollY, renderMap.PanX, renderMap.PanY));
+
+            // conventional (tile) scrolling resets the pixel offset
+            renderMap.Scroll(1, 0);
+            Assert.AreEqual((11u, 10u, 0, 0), (renderMap.ScrollX, renderMap.ScrollY, renderMap.PanX, renderMap.PanY));
+        }
+
+        [TestMethod]
+        public void NextGenControls_AreOnByDefault()
+        {
+            var defaults = (Option)typeof(UserConfig).GetField("DefaultOptions", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            Assert.IsTrue(defaults.HasFlag(Option.NextGenControls));
+        }
     }
 }

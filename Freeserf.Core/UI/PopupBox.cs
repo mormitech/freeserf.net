@@ -344,6 +344,7 @@ namespace Freeserf.UI
             OptionsInvertScrolling,
             OptionsHideCursorWhileScrolling,
             OptionsResetCursorAfterScrolling,
+            OptionsNextGenControls,
             Demolish,
             OptionsSfx,
             Save,
@@ -2889,8 +2890,11 @@ namespace Freeserf.UI
             SetWrappedLabel(Strings.Popup_FastMapclick, 16, 12, 20, 29);
             SetWrappedLabel(Strings.Popup_FastBuilding, 16, 12, 45, 54);
 
+            SetWrappedLabel(Strings.Popup_NextGenControls, 16, 12, 70, 79);
+
             SetButton(112, 21, interf.GetOption(Option.FastMapClick) ? 288u : 220u, Action.OptionsFastMapclick);
             SetButton(112, 47, interf.GetOption(Option.FastBuilding) ? 288u : 220u, Action.OptionsFastBuilding);
+            SetButton(112, 73, interf.GetOption(Option.NextGenControls) ? 288u : 220u, Action.OptionsNextGenControls);
 
             string value = Strings.Popup_MessagesAll;
 
@@ -4738,6 +4742,10 @@ namespace Freeserf.UI
                     break;
                 case Action.OptionsResetCursorAfterScrolling:
                     interf.SwitchOption(Option.ResetCursorAfterScrolling);
+                    UserConfig.Game.Options = interf.Options;
+                    break;
+                case Action.OptionsNextGenControls:
+                    interf.SwitchOption(Option.NextGenControls);
                     UserConfig.Game.Options = interf.Options;
                     break;
                 case Action.QuitCancel:

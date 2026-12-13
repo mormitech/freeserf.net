@@ -67,6 +67,7 @@ namespace Freeserf.Test.Freeserf.Core
             ["Popup_InvertScrolling", "Invert Scrolling"],
             ["Popup_HideMouseWhileScrolling", "Hide mouse while scr."],
             ["Popup_ResetMouseAfterScrolling", "Reset mouse after scr."],
+            ["Popup_NextGenControls", "Next-gen controls"],
             ["Popup_Music", "Music"],
             ["Popup_SoundEffects", "Sound effects"],
             ["Popup_Volume", "Volume"],
@@ -281,6 +282,7 @@ namespace Freeserf.Test.Freeserf.Core
                 ("Popup_InvertScrolling", 12, [45, 54]),
                 ("Popup_HideMouseWhileScrolling", 12, [70, 79]),
                 ("Popup_ResetMouseAfterScrolling", 12, [95, 104]),
+                ("Popup_NextGenControls", 12, [70, 79]),
                 ("Popup_SoundEffects", 12, [39, 48]),
                 ("Popup_OrderedBuilding", 15, [13, 23]),
                 ("Popup_BuildingStock", 15, [13, 23])

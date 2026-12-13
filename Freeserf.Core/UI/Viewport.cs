@@ -706,11 +706,20 @@ namespace Freeserf.UI
             if (!interf.Ingame)
                 return false;
 
-            // The map follows the pointer pixel by pixel. On the desktop it is dragged with
-            // the middle mouse button (or panned with two fingers on a trackpad), touch
-            // devices (Android) send their drags as right button drags.
-            if ((button != Event.Button.Middle && button != Event.Button.Right) || map?.RenderMap == null)
+            if (map?.RenderMap == null)
                 return false;
+
+            if (!interf.GetOption(Option.NextGenControls))
+                return HandleTileDrag(dx, dy, button);
+
+            // Next-gen controls: the map follows the pointer pixel by pixel. On the desktop it
+            // is dragged with the middle mouse button (or panned with two fingers on a trackpad),
+            // touch devices (Android) send their drags as right button drags.
+            if (button != Event.Button.Middle && button != Event.Button.Right)
+                return false;
+
+            totalDragX = 0;
+            totalDragY = 0;
 
             if (dx == 0 && dy == 0)
                 return true;
@@ -723,6 +732,40 @@ namespace Freeserf.UI
             interf.UpdateMinimap();
             recheckMapCursorSprites = true;
             recheckPossibleBuilds = true;
+
+            return true;
+        }
+
+        int totalDragX = 0;
+        int totalDragY = 0;
+
+        // Conventional controls: the map is dragged with the right mouse button and
+        // scrolled by full tiles.
+        bool HandleTileDrag(int dx, int dy, Event.Button button)
+        {
+            if (button != Event.Button.Right)
+                return false;
+
+            totalDragX += dx;
+            totalDragY += dy;
+
+            int scrollX = totalDragX / RenderMap.TILE_WIDTH;
+            int scrollY = totalDragY / RenderMap.TILE_HEIGHT;
+
+            if (scrollX != 0 || scrollY != 0 || map.RenderMap.PanX != 0 || map.RenderMap.PanY != 0)
+            {
+                if (interf.GetOption(Option.InvertScrolling)) // invert scrolling
+                    map.Scroll(-scrollX, -scrollY);
+                else
+                    map.Scroll(scrollX, scrollY);
+
+                interf.UpdateMinimap();
+                recheckMapCursorSprites = true;
+                recheckPossibleBuilds = true;
+            }
+
+            totalDragX -= scrollX * RenderMap.TILE_WIDTH;
+            totalDragY -= scrollY * RenderMap.TILE_HEIGHT;
 
             return true;
         }
