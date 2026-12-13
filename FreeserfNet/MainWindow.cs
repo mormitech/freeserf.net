@@ -402,6 +402,7 @@ namespace Freeserf
                 }
 
                 MacFullscreen.Install();
+                MacTrackpad.Install(OnMagnify);
 
                 State.Init(this);
                 gameView = new(dataSource, new Size(initInfo.ScreenWidth, initInfo.ScreenHeight),
@@ -567,16 +568,91 @@ namespace Freeserf
             return SetFullscreen(!fullscreen);
         }
 
+        const float MaxZoom = 4.0f;
+
         void ZoomIn()
         {
-            if (gameView.Zoom < 4.0f)
-                gameView.Zoom += 0.5f;
+            if (gameView.Zoom < MaxZoom)
+                gameView.Zoom = Math.Min(MaxZoom, gameView.Zoom + 0.5f);
         }
 
         void ZoomOut()
         {
             if (gameView.Zoom > 0.0f)
-                gameView.Zoom -= 0.5f;
+                gameView.Zoom = Math.Max(0.0f, gameView.Zoom - 0.5f);
+        }
+
+        // Pinch to zoom on a trackpad (macOS). The zoom factor follows the fingers.
+        void OnMagnify(float magnification)
+        {
+            if (gameView == null || magnification == 0.0f)
+                return;
+
+            try
+            {
+                float factor = (1.0f + gameView.Zoom * 0.5f) * (1.0f + magnification);
+                gameView.Zoom = Math.Clamp((factor - 1.0f) * 2.0f, 0.0f, MaxZoom);
+            }
+            catch (Exception ex)
+            {
+                ReportException("Magnify", ex);
+            }
+        }
+
+        float trackpadPanX = 0.0f;
+        float trackpadPanY = 0.0f;
+        bool wheelZoomAllowed = true;
+
+        // Two-finger panning on a trackpad scrolls the map smoothly (macOS).
+        // A mouse wheel still zooms the map or scrolls lists.
+        protected override void OnMouseScroll2D(Vector2D<int> position, float deltaX, float deltaY)
+        {
+            if (gameView != null && MacTrackpad.TryGetPreciseScroll(out float panX, out float panY))
+            {
+                try
+                {
+                    // The content follows the fingers (the system setting for the
+                    // scroll direction is already applied to the deltas).
+                    trackpadPanX -= panX;
+                    trackpadPanY -= panY;
+                    int dx = (int)trackpadPanX;
+                    int dy = (int)trackpadPanY;
+                    trackpadPanX -= dx;
+                    trackpadPanY -= dy;
+
+                    bool panned = gameView.NotifyDrag(position.X, position.Y, dx, dy, Event.Button.Middle);
+
+                    // restores the cursor which is hidden while dragging (option)
+                    gameView.NotifyStopDrag();
+
+                    if (panned)
+                        return;
+                }
+                catch (Exception ex)
+                {
+                    ReportException("TrackpadPan", ex);
+                    return;
+                }
+
+                // Not over the map (e.g. a list in a popup): scroll it, but never zoom.
+                if (deltaY != 0.0f)
+                {
+                    wheelZoomAllowed = false;
+
+                    try
+                    {
+                        OnMouseWheel(position, deltaY);
+                    }
+                    finally
+                    {
+                        wheelZoomAllowed = true;
+                    }
+                }
+
+                return;
+            }
+
+            base.OnMouseScroll2D(position, deltaX, deltaY);
         }
 
         private void MainWindow_Resize(Vector2D<int> size)
@@ -797,14 +873,14 @@ namespace Freeserf
 
                 UpdateMouseState(buttons);
 
-                if (buttons.HasFlag(MouseButtons.Right))
+                if (buttons.HasFlag(MouseButtons.Middle))
                 {
                     if (lastDragX == int.MinValue)
                         return;
 
-                    bool dragAllowed = gameView.NotifyDrag(position.X, position.Y, lastDragX - position.X, lastDragY - position.Y, ConvertMouseButtons(buttons));
+                    bool dragAllowed = gameView.NotifyDrag(position.X, position.Y, lastDragX - position.X, lastDragY - position.Y, Event.Button.Middle);
 
-                    // lock the mouse if dragging with right button
+                    // lock the mouse if dragging with the middle button
                     if (dragAllowed)
                     {
                         scrolled = true;
@@ -837,7 +913,7 @@ namespace Freeserf
             UpdateMouseState(button, false);
 
             // restore cursor from successful locked dragging
-            if (button.HasFlag(MouseButtons.Right))
+            if (button.HasFlag(MouseButtons.Middle))
             {
                 lastDragX = int.MinValue;
                 lastDragY = int.MinValue;
@@ -882,12 +958,6 @@ namespace Freeserf
                     }
                     else
                     {
-                        lastDragX = position.X;
-                        lastDragY = position.Y;
-
-                        if (button.HasFlag(MouseButtons.Right))
-                            CursorMode = CursorMode.Disabled;
-
                         gameView?.NotifyClick(position.X, position.Y, ConvertMouseButtons(button), false);
                     }
                 }
@@ -895,6 +965,14 @@ namespace Freeserf
                 {
                     ReportException("MouseDown", ex);
                 }
+            }
+
+            // The map is dragged with the middle button.
+            if (button.HasFlag(MouseButtons.Middle))
+            {
+                lastDragX = position.X;
+                lastDragY = position.Y;
+                CursorMode = CursorMode.Disabled;
             }
 
             base.OnMouseDown(position, button);
@@ -974,6 +1052,8 @@ namespace Freeserf
                     {
                         // handled by the gui
                     }
+                    else if (!wheelZoomAllowed)
+                        break;
                     else if (direction < 0)
                         ZoomOut();
                     else

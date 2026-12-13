@@ -37,8 +37,6 @@ namespace Freeserf.UI
 
         readonly Interface interf = null;
         readonly Map map = null;
-        int totalDragX = 0;
-        int totalDragY = 0;
         readonly IRenderLayer buildsLayer = null;
         readonly ILayerSprite[,] builds = null;
         readonly ILayerSprite[] mapCursorSprites = new ILayerSprite[7];
@@ -708,26 +706,23 @@ namespace Freeserf.UI
             if (!interf.Ingame)
                 return false;
 
-            if (button != Event.Button.Right)
+            // The map follows the pointer pixel by pixel. On the desktop it is dragged with
+            // the middle mouse button (or panned with two fingers on a trackpad), touch
+            // devices (Android) send their drags as right button drags.
+            if ((button != Event.Button.Middle && button != Event.Button.Right) || map?.RenderMap == null)
                 return false;
 
-            totalDragX += dx;
-            totalDragY += dy;
-
-            int scrollX = totalDragX / RenderMap.TILE_WIDTH;
-            int scrollY = totalDragY / RenderMap.TILE_HEIGHT;
+            if (dx == 0 && dy == 0)
+                return true;
 
             if (interf.GetOption(Option.InvertScrolling)) // invert scrolling
-                map.Scroll(-scrollX, -scrollY);
+                map.RenderMap.Pan(-dx, -dy);
             else
-                map.Scroll(scrollX, scrollY);
+                map.RenderMap.Pan(dx, dy);
 
             interf.UpdateMinimap();
             recheckMapCursorSprites = true;
             recheckPossibleBuilds = true;
-
-            totalDragX -= scrollX * RenderMap.TILE_WIDTH;
-            totalDragY -= scrollY * RenderMap.TILE_HEIGHT;
 
             return true;
         }

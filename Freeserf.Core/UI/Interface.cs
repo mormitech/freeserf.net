@@ -260,7 +260,7 @@ namespace Freeserf.UI
                     {
                         delta = Gui.DeltaToGame(delta, RenderView);
 
-                        if (e.Button == Event.Button.Right && GetOption(Option.HideCursorWhileScrolling))
+                        if ((e.Button == Event.Button.Middle || e.Button == Event.Button.Right) && GetOption(Option.HideCursorWhileScrolling))
                             cursorSprite.Visible = false;
                     }
 

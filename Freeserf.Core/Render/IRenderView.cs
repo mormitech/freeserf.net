@@ -37,6 +37,11 @@ namespace Freeserf.Render
 
         Rect VirtualScreen { get; }
         float Zoom { get; }
+        /// <summary>
+        /// Pixel offset of the map layers (smooth scrolling inside a map tile).
+        /// The map is drawn moved by the negative offset. It is applied before the zoom.
+        /// </summary>
+        Position MapPanOffset { get; set; }
         void ResetZoom();
         bool Fullscreen { get; set; }
 

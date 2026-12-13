@@ -64,6 +64,24 @@ namespace Freeserf.Renderer
             SetRotation(rotation, true);
         }
 
+        float panX = 0.0f;
+        float panY = 0.0f;
+
+        /// <summary>
+        /// Sets the pixel offset of the zoomable (map) layers.
+        /// The content is moved by the negative offset before it is zoomed.
+        /// </summary>
+        public void SetPan(float x, float y)
+        {
+            if (Misc.FloatEqual(x, panX) && Misc.FloatEqual(y, panY))
+                return;
+
+            panX = x;
+            panY = y;
+
+            ApplyMatrix();
+        }
+
         public float Zoom
         {
             get => zoom;
@@ -143,6 +161,9 @@ namespace Freeserf.Renderer
             unzoomedModelViewMatrix = new Matrix4(modelViewMatrix);
 
             State.PushUnzoomedModelViewMatrix(unzoomedModelViewMatrix);
+
+            if (!Misc.FloatEqual(panX, 0.0f) || !Misc.FloatEqual(panY, 0.0f))
+                modelViewMatrix = Matrix4.CreateTranslationMatrix(-panX, -panY) * modelViewMatrix;
 
             if (!Misc.FloatEqual(zoom, 0.0f))
             {

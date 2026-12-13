@@ -267,6 +267,18 @@ namespace Freeserf
             context.Zoom = 0.0f;
         }
 
+        Position mapPanOffset = new Position();
+
+        public Position MapPanOffset
+        {
+            get => mapPanOffset;
+            set
+            {
+                mapPanOffset = value ?? new Position();
+                context.SetPan(mapPanOffset.X, mapPanOffset.Y);
+            }
+        }
+
         public bool Fullscreen
         {
             get => fullscreen;

@@ -1232,6 +1232,10 @@ namespace Freeserf
                     Render.TextureAtlasManager.Instance.GetOrCreate(Layer.Landscape),
                     Render.TextureAtlasManager.Instance.GetOrCreate(Layer.Waves),
                     dataSource);
+
+                // smooth scrolling moves all map layers by a pixel offset
+                RenderMap.PanChanged = (x, y) => renderView.MapPanOffset = new Position(x, y);
+                renderView.MapPanOffset = new Position(RenderMap.PanX, RenderMap.PanY);
             }
 
             RenderMap.AttachToRenderLayer(renderLayerTiles, renderLayerWaves);

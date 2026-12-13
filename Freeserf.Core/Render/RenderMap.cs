@@ -34,7 +34,8 @@ namespace Freeserf.Render
     using Data = Data.Data;
     using MapPos = System.UInt32;
 
-    // Note: Scrolling is only possible by full tile columns or rows
+    // Note: The tiles are scrolled by full tile columns or rows. Smooth scrolling
+    // inside a tile is done with a pixel offset (see Pan) which moves the map layers.
     internal class RenderMap
     {
         internal const int TILE_WIDTH = 32;
@@ -335,7 +336,63 @@ namespace Freeserf.Render
                 wave.Layer = null;
         }
 
+        /// <summary>
+        /// Pixel offset inside the current tile (0 to TILE_WIDTH - 1 and 0 to TILE_HEIGHT - 1).
+        /// The map is drawn moved by the negative offset.
+        /// </summary>
+        public int PanX { get; private set; } = 0;
+        public int PanY { get; private set; } = 0;
+
+        /// <summary>
+        /// Called with the new pixel offset when it changes.
+        /// </summary>
+        public System.Action<int, int> PanChanged { get; set; }
+
+        /// <summary>
+        /// Smooth scrolling by pixels. Full tiles are scrolled as usual and the rest
+        /// is kept as a pixel offset. Positive values move the view right/down.
+        /// </summary>
+        public void Pan(int dx, int dy)
+        {
+            int x = PanX + dx;
+            int y = PanY + dy;
+            int columns = FloorDiv(x, TILE_WIDTH);
+            int rows = FloorDiv(y, TILE_HEIGHT);
+
+            if (columns != 0 || rows != 0)
+                ScrollTiles(columns, rows);
+
+            SetPan(x - columns * TILE_WIDTH, y - rows * TILE_HEIGHT);
+        }
+
+        static int FloorDiv(int value, int divisor)
+        {
+            int result = value / divisor;
+
+            if (value % divisor != 0 && value < 0)
+                --result;
+
+            return result;
+        }
+
+        void SetPan(int x, int y)
+        {
+            if (PanX == x && PanY == y)
+                return;
+
+            PanX = x;
+            PanY = y;
+
+            PanChanged?.Invoke(PanX, PanY);
+        }
+
         public void Scroll(int x, int y)
+        {
+            SetPan(0, 0);
+            ScrollTiles(x, y);
+        }
+
+        void ScrollTiles(int x, int y)
         {
             int column = (int)ScrollX + x;
             int row = (int)ScrollY + y;
@@ -346,10 +403,16 @@ namespace Freeserf.Render
             if (row < 0)
                 row += columnRowFactor * (int)map.Rows;
 
-            ScrollTo((uint)column, (uint)row);
+            ScrollToTile((uint)column, (uint)row);
         }
 
         public void ScrollTo(uint x, uint y)
+        {
+            SetPan(0, 0);
+            ScrollToTile(x, y);
+        }
+
+        void ScrollToTile(uint x, uint y)
         {
             if (ScrollX == x && ScrollY == y)
                 return;
@@ -362,6 +425,7 @@ namespace Freeserf.Render
 
         public void ScrollToMapPosition(MapPos position)
         {
+            SetPan(0, 0);
             ScrollY = map.PositionRow(position);
             ScrollX = map.PositionColumn(position) - ScrollY / 2;
 

@@ -607,15 +607,19 @@ namespace Silk.NET.Window
         {
             // we can not determine which wheel was scrolled
             // therefore we explicitely check the value of the first wheel
-            if (mouse.ScrollWheels.Count > 0)
-            {
-                float delta = mouse.ScrollWheels.First().Y;
+            float deltaY = mouse.ScrollWheels.Count > 0 ? mouse.ScrollWheels.First().Y : wheel.Y;
 
-                if (delta != 0.0f)
-                {
-                    OnMouseWheel(ConvertMousePosition(mouse.Position), delta);
-                }
-            }
+            OnMouseScroll2D(ConvertMousePosition(mouse.Position), wheel.X, deltaY);
+        }
+
+        /// <summary>
+        /// Called for every scroll event with both directions (e.g. trackpad panning).
+        /// By default the vertical part is passed to <see cref="OnMouseWheel"/>.
+        /// </summary>
+        protected virtual void OnMouseScroll2D(Vector2D<int> position, float deltaX, float deltaY)
+        {
+            if (deltaY != 0.0f)
+                OnMouseWheel(position, deltaY);
         }
 
         protected virtual void OnMouseDown(Vector2D<int> position, MouseButtons button)

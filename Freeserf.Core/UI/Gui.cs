@@ -647,6 +647,15 @@ namespace Freeserf.UI
             var x = Misc.Round((renderView.VirtualScreen.Size.Width - size.Width) * 0.5f + position.X / zoomFactor);
             var y = Misc.Round((renderView.VirtualScreen.Size.Height - size.Height) * 0.5f + position.Y / zoomFactor);
 
+            // the map is drawn moved by the negative pan offset (smooth scrolling)
+            var pan = renderView.MapPanOffset;
+
+            if (pan != null)
+            {
+                x += pan.X;
+                y += pan.Y;
+            }
+
             return new Position(x, y);
         }
 
