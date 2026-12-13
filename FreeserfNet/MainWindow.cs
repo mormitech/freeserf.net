@@ -401,6 +401,8 @@ namespace Freeserf
                     }
                 }
 
+                MacFullscreen.Install();
+
                 State.Init(this);
                 gameView = new(dataSource, new Size(initInfo.ScreenWidth, initInfo.ScreenHeight),
                     DeviceType.Desktop, SizingPolicy.FitRatio, OrientationPolicy.Fixed);
