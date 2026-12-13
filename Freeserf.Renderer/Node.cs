@@ -89,12 +89,14 @@ namespace Freeserf.Renderer
                     RemoveFromLayer();
 
                 layer = value;
+                bool added = false;
 
                 if (layer != null && visibleRequest && !deleted)
                 {
                     visible = true;
                     visibleRequest = false;
-                    CheckOnScreen();
+                    // this adds the node to the layer if it is on the screen now
+                    added = CheckOnScreen() && Visible;
                 }
 
                 if (layer == null)
@@ -104,7 +106,7 @@ namespace Freeserf.Renderer
                     notOnScreen = true;
                 }
 
-                if (layer != null && Visible)
+                if (layer != null && Visible && !added)
                     AddToLayer();
             }
         }
@@ -125,12 +127,19 @@ namespace Freeserf.Renderer
 
         protected abstract void UpdatePosition();
 
+        /// <summary>
+        /// Nodes which are outside of the screen are removed from the render buffer
+        /// and get a new draw index when they come back. Nodes which must keep their
+        /// draw order (like the map triangles) stay in the buffer.
+        /// </summary>
+        protected virtual bool KeepInBufferOffScreen => false;
+
         bool CheckOnScreen()
         {
             bool oldNotOnScreen = notOnScreen;
             bool oldVisible = Visible;
 
-            notOnScreen = !virtualScreen.IntersectsWith(new Rect(X, Y, Width, Height));
+            notOnScreen = !KeepInBufferOffScreen && !virtualScreen.IntersectsWith(new Rect(X, Y, Width, Height));
 
             if (oldNotOnScreen != notOnScreen)
             {

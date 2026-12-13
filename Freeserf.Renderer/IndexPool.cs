@@ -20,12 +20,17 @@
  */
 
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+
+[assembly: InternalsVisibleTo("Freeserf.Test")]
 
 namespace Freeserf.Renderer
 {
     internal class IndexPool
     {
-        readonly List<int> releasedIndices = new List<int>();
+        // The lowest free index is used first. So nodes which are added in a given
+        // order are also drawn in this order (e.g. after the map triangles were recreated).
+        readonly SortedSet<int> releasedIndices = new SortedSet<int>();
         int firstFree = 0;
 
         public int AssignNextFreeIndex(out bool reused)
@@ -34,9 +39,9 @@ namespace Freeserf.Renderer
             {
                 reused = true;
 
-                int index = releasedIndices[0];
+                int index = releasedIndices.Min;
 
-                releasedIndices.RemoveAt(0);
+                releasedIndices.Remove(index);
 
                 return index;
             }
@@ -58,11 +63,8 @@ namespace Freeserf.Renderer
 
         public bool AssignIndex(int index)
         {
-            if (releasedIndices.Contains(index))
-            {
-                releasedIndices.Remove(index);
+            if (releasedIndices.Remove(index))
                 return true;
-            }
 
             if (index == firstFree)
                 ++firstFree;

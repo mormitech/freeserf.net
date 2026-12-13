@@ -73,6 +73,13 @@ namespace Freeserf.Renderer
             }
         }
 
+        // The masks of neighbored map triangles overlap. They are drawn with the same depth,
+        // so the draw order decides which triangle is visible in the overlapping parts.
+        // The order must therefore never change: map triangles keep their draw index
+        // even if they are outside of the screen (otherwise a triangle which comes back
+        // would get any free index and the terrain would look different after scrolling).
+        protected override bool KeepInBufferOffScreen => true;
+
         protected override void AddToLayer()
         {
             drawIndex = (Layer as RenderLayer).GetDrawIndex(this, maskTextureAtlasOffset);
