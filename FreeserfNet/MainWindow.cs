@@ -589,6 +589,9 @@ namespace Freeserf
 
             try
             {
+                if (gameView != null)
+                    UpdateRenderSize();
+
                 gameView?.Render();
             }
             catch (Exception ex)
@@ -598,6 +601,30 @@ namespace Freeserf
             }
 
             SwapBuffers();
+        }
+
+        Vector2D<int> lastRenderSize = new(-1, -1);
+        Vector2D<int> lastFramebufferSize = new(-1, -1);
+
+        // The size is checked before every frame, because a resize event is not always
+        // received (e.g. when macOS switches the window to its full screen mode). Without
+        // it the old letterboxing would be used and the picture would be stretched.
+        void UpdateRenderSize()
+        {
+            var size = Size;
+            var framebufferSize = FramebufferSize;
+
+            if (size == lastRenderSize && framebufferSize == lastFramebufferSize)
+                return;
+
+            lastRenderSize = size;
+            lastFramebufferSize = framebufferSize;
+
+            if (size.X <= 0 || size.Y <= 0 || framebufferSize.X <= 0 || framebufferSize.Y <= 0)
+                return;
+
+            gameView.SetFramebufferScale((float)framebufferSize.X / size.X, (float)framebufferSize.Y / size.Y);
+            gameView.Resize(size.X, size.Y);
         }
 
         private void MainWindow_Update(double delta)

@@ -178,6 +178,12 @@ namespace Silk.NET.Window
             }
         }
 
+        /// <summary>
+        /// Size of the drawable area in pixels. It differs from <see cref="Size"/> on
+        /// high-DPI displays (e.g. Retina), where the window size is given in points.
+        /// </summary>
+        public Vector2D<int> FramebufferSize => window.FramebufferSize;
+
         public Rectangle<int> BorderSize => window.BorderSize;
 
         public WindowState WindowState

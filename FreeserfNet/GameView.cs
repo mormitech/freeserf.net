@@ -61,6 +61,9 @@ namespace Freeserf
 
         float sizeFactorX = 1.0f;
         float sizeFactorY = 1.0f;
+        // framebuffer pixels per window unit (e.g. 2 on Retina displays)
+        float framebufferScaleX = 1.0f;
+        float framebufferScaleY = 1.0f;
         Position cursorPosition = new Position();
         Position lastCursorPosition = new Position();
 
@@ -438,8 +441,28 @@ namespace Freeserf
                 }
             }
 
-            State.Gl.Viewport(virtualScreenDisplay.Position.X, virtualScreenDisplay.Position.Y,
-                (uint)virtualScreenDisplay.Size.Width, (uint)virtualScreenDisplay.Size.Height);
+            ApplyViewport();
+        }
+
+        /// <summary>
+        /// Sets the ratio between the framebuffer size (pixels) and the window size
+        /// which is used for <see cref="Resize(int, int)"/> and input coordinates.
+        /// </summary>
+        public void SetFramebufferScale(float scaleX, float scaleY)
+        {
+            framebufferScaleX = scaleX > 0.0f ? scaleX : 1.0f;
+            framebufferScaleY = scaleY > 0.0f ? scaleY : 1.0f;
+            ApplyViewport();
+        }
+
+        void ApplyViewport()
+        {
+            // The viewport is given in framebuffer pixels. It is set again before every frame,
+            // because a window change by the system (e.g. the macOS full screen mode) may reset it.
+            State.Gl.Viewport(Misc.Round(virtualScreenDisplay.Position.X * framebufferScaleX),
+                Misc.Round(virtualScreenDisplay.Position.Y * framebufferScaleY),
+                (uint)Misc.Round(virtualScreenDisplay.Size.Width * framebufferScaleX),
+                (uint)Misc.Round(virtualScreenDisplay.Size.Height * framebufferScaleY));
         }
 
         public void AddLayer(IRenderLayer layer)
@@ -466,6 +489,8 @@ namespace Freeserf
                 return;
 
             context.SetRotation(rotation);
+
+            ApplyViewport();
 
             State.Gl.Clear((uint)ClearBufferMask.ColorBufferBit | (uint)ClearBufferMask.DepthBufferBit);
 
