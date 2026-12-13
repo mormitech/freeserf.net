@@ -2772,6 +2772,53 @@ namespace Freeserf
             }
         }
 
+        /// <summary>
+        /// Moves the render objects (map objects, roads, borders, flags, buildings
+        /// and serfs) to the current map scroll position without a game update.
+        /// 
+        /// The map tiles move as soon as the map is scrolled, but the objects were
+        /// only moved with the next game update (50 per second). With smooth scrolling
+        /// the tiles are scrolled often, so the objects were drawn one tile off
+        /// for a frame. This is called every frame for which no game update runs.
+        /// </summary>
+        public void UpdateVisualPositions()
+        {
+            if (Map?.RenderMap == null)
+                return;
+
+            CheckMapScrolled();
+
+            if (!mapScrolled)
+                return;
+
+            var renderMap = Map.RenderMap;
+
+            UpdateRoads();
+            UpdateBorders();
+            UpdateRenderObjectArea();
+
+            foreach (var renderObject in renderObjects)
+                renderObject.Value?.Update(Tick, renderMap, renderObject.Key, true);
+
+            foreach (var renderFlag in renderFlags)
+            {
+                if (renderFlag.Key.Index > 0u)
+                    renderFlag.Value?.Update(Tick, renderMap, renderFlag.Key.Position);
+            }
+
+            foreach (var renderBuilding in renderBuildings)
+            {
+                if (renderBuilding.Key.Index > 0u)
+                    renderBuilding.Value?.Update(Tick, renderMap, renderBuilding.Key.Position);
+            }
+
+            foreach (var renderSerf in renderSerfs)
+            {
+                if (renderSerf.Key.Index > 0u)
+                    renderSerf.Value?.Update(this, renderView.DataSource, Tick, Map, renderSerf.Key.Position);
+            }
+        }
+
         void CheckMapScrolled()
         {
             var renderMap = Map?.RenderMap;

@@ -1141,6 +1141,10 @@ namespace Freeserf.UI
                 for (int i = 0; i < gameUpdates; ++i)
                     Game.Update();
 
+                // Without a game update the objects must follow the scrolled map in this frame.
+                if (gameUpdates == 0)
+                    Game.UpdateVisualPositions();
+
                 UpdateBuildingRoadSegments();
 
                 /* Show the end of the game, unless a file, quit or options
