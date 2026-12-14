@@ -12,6 +12,16 @@ namespace Freeserf.Audio.Bass
 
         protected override Audio.ITrack CreateTrack(int trackID)
         {
+            if (trackID == (int)Audio.TypeMidi.Intro)
+            {
+                var introMusic = TitleScreenData.Current?.IntroMusic;
+
+                if (introMusic == null)
+                    return null;
+
+                return new MidiMusic(new XMI(new Data.Buffer(introMusic)));
+            }
+
             var music = AudioImpl.GetMusicTrackData(dataSource, trackID);
 
             if (DataSource.DosMusic(dataSource))

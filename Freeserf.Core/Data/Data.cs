@@ -127,7 +127,8 @@ namespace Freeserf.Data
             Music,
             Cursor,
             UIText, // new UI text font
-            SpeedButtons // new speed buttons (custom)
+            SpeedButtons, // new speed buttons (custom)
+            TitleScreen // title picture of the DOS version (SERFTITL.LBM)
         }
 
         protected DataSource dataSource = null;

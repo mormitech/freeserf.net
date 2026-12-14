@@ -583,6 +583,24 @@ namespace Freeserf.Render
 
             #endregion
 
+
+            #region Title screen
+
+            // The title picture is a separate file of the DOS version.
+            // It is only shown if it can be found next to the game data.
+            var titleScreen = TitleScreenData.Load(data);
+
+            if (titleScreen != null)
+            {
+                uint titleScreenIndex = speedButtonIndex + 10u;
+                guiResourceOffsets.Add(Data.Resource.TitleScreen, titleScreenIndex);
+                AddSprite(Layer.Gui, titleScreenIndex, titleScreen.Picture);
+            }
+
+            TitleScreenData.Current = titleScreen;
+
+            #endregion
+
         }
 
         void AddGuiElements(Data.Resource resourceType, uint num, ref uint index, DataSource data, PixelColor color)

@@ -93,6 +93,7 @@ namespace Freeserf.Audio
             Track2 = 2,
             Track3 = 4,
             TrackLast = Track3,
+            Intro = 100, // intro music of the DOS version (MPUINTRO.XMI / ADLINTRO.XMI)
         }
 
         public interface IVolumeController

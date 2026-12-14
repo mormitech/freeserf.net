@@ -85,7 +85,8 @@ namespace Freeserf
 
             var music = MainInterface.Audio?.GetMusicPlayer();
 
-            if (music != null)
+            // The title screen plays its own music. The game music starts when it is closed.
+            if (music != null && !MainInterface.TitleScreenActive)
                 music.PlayTrack((int)Audio.Audio.TypeMidi.Track0);
 
             MainInterface.SetGame(game);

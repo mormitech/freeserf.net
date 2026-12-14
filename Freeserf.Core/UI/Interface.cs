@@ -85,6 +85,8 @@ namespace Freeserf.UI
         readonly object gameLock = new object();
         int languageRevision = LanguageSettings.Revision;
         public GameInitBox GameInitBox { get; private set; }
+        internal TitleScreen TitleScreen { get; private set; }
+        public bool TitleScreenActive => TitleScreen != null && TitleScreen.Displayed;
 
         bool ignoreNextDelayedClick = false;
         protected MapPos mapCursorPosition = 0u;
@@ -197,6 +199,13 @@ namespace Freeserf.UI
             if (!Enabled || !Displayed)
             {
                 return false;
+            }
+
+            // The title screen gets all events while it is shown, also clicks
+            // outside of the gui area.
+            if (TitleScreen != null && TitleScreen.HandleEvent(e))
+            {
+                return true;
             }
 
             bool viewportActive = Ingame && Viewport != null;
@@ -506,6 +515,23 @@ namespace Freeserf.UI
                 Viewport.Enabled = false;
 
             Layout();
+        }
+
+        // Shows the title picture with the intro music in front of the start menu.
+        // Only available if the title picture of the DOS version was found.
+        public void ShowTitleScreen()
+        {
+            if (!TitleScreen.Available)
+                return;
+
+            if (TitleScreen == null)
+            {
+                TitleScreen = new TitleScreen(this);
+                AddChild(TitleScreen, 0, 0, false);
+                Layout();
+            }
+
+            TitleScreen.Show();
         }
 
         public void CloseGameInit()
@@ -1618,6 +1644,12 @@ namespace Freeserf.UI
             if (Viewport != null)
             {
                 Viewport.SetSize(Width, Height);
+            }
+
+            if (TitleScreen != null)
+            {
+                TitleScreen.MoveTo(0, 0);
+                TitleScreen.SetSize(Width, Height);
             }
 
             SetRedraw();

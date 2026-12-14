@@ -43,6 +43,7 @@ namespace Freeserf
                 Init();
                 MainInterface = new Interface(renderView, audioInterface, gui, this);
                 MainInterface.OpenGameInit();
+                MainInterface.ShowTitleScreen();
             }
             else
             {
