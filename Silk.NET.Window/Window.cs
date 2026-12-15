@@ -120,6 +120,21 @@ namespace Silk.NET.Window
         }
 
         /// <summary>
+        /// GLFW minimizes a full screen window when it loses the focus (AUTO_ICONIFY).
+        /// On macOS this happens when the user switches to another space or app,
+        /// so the game would be minimized. This keeps the window as it is.
+        /// </summary>
+        public unsafe void DisableAutoIconify()
+        {
+            if (window.Native?.Glfw is not nint handle || handle == 0)
+                return;
+
+            var glfw = GLFW.Glfw.GetApi();
+
+            glfw.SetWindowAttrib((GLFW.WindowHandle*)handle, GLFW.WindowAttributeSetter.AutoIconify, false);
+        }
+
+        /// <summary>
         /// Centers the window on its monitor if the window (including the title bar
         /// and the border) is not completely visible on the monitor.
         /// </summary>

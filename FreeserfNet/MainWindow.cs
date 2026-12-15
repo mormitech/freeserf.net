@@ -405,6 +405,7 @@ namespace Freeserf
                 }
 
                 MacFullscreen.Install();
+                DisableAutoIconify();
                 MacTrackpad.Install(OnMagnify);
 
                 State.Init(this);

@@ -46,6 +46,35 @@ namespace Freeserf.Renderer
             }
         }
 
+        /// <summary>
+        /// Adds a sprite and fills a border of the given size around it with the
+        /// nearest edge pixels of the sprite. The border must fit into the texture.
+        /// </summary>
+        public void AddSprite(Position position, byte[] data, int width, int height, int border)
+        {
+            AddSprite(position, data, width, height);
+
+            if (border <= 0 || width <= 0 || height <= 0)
+                return;
+
+            for (int y = -border; y < height + border; ++y)
+            {
+                int sourceY = System.Math.Clamp(y, 0, height - 1);
+                int targetY = position.Y + y;
+
+                for (int x = -border; x < width + border; ++x)
+                {
+                    if (x >= 0 && x < width && y >= 0 && y < height)
+                        continue;
+
+                    int sourceX = System.Math.Clamp(x, 0, width - 1);
+                    int targetX = position.X + x;
+
+                    System.Buffer.BlockCopy(data, (sourceX + sourceY * width) * 4, this.data, (targetX + targetY * Width) * 4, 4);
+                }
+            }
+        }
+
         public void SetPixel(int x, int y, byte r, byte g, byte b, byte a = 255)
         {
             int index = y * Width + x;

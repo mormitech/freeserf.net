@@ -58,6 +58,11 @@ namespace Freeserf.Renderer
     {
         readonly Dictionary<uint, Data.Sprite> sprites = [];
 
+        /// <summary>
+        /// Border around each sprite in the atlas which repeats the edge pixels of the sprite.
+        /// </summary>
+        public const uint SpritePadding = 1u;
+
         // key = max height of category
         class SpriteCategorySorter : IComparer<KeyValuePair<uint, List<uint>>>
         {
@@ -131,7 +136,7 @@ namespace Freeserf.Renderer
 
             // now we have a sorted category list with all sprite indices
 
-            uint maxWidth = Math.Max(512u, spriteCategoryMaxValues.Max(m => m.Value));
+            uint maxWidth = Math.Max(512u, spriteCategoryMaxValues.Max(m => m.Value) + 2 * SpritePadding);
             uint width = 0u;
             uint height = 0u;
             uint xOffset = 0u;
@@ -139,38 +144,36 @@ namespace Freeserf.Renderer
             Dictionary<uint, Position> textureOffsets = [];
 
             // create texture offsets
+            // Every sprite gets a border of SpritePadding pixels which repeats its edge
+            // pixels. When the gui or the map is drawn with a non-integer scale, the
+            // nearest texel at the edge of a sprite may be one outside of it. Without the
+            // border this would be a pixel of the neighbour sprite in the atlas (visible
+            // as thin lines between adjacent sprites like the panel bar segments).
+            const uint padding = SpritePadding;
+
             foreach (var category in filteredSpriteCategories)
             {
                 foreach (var spriteIndex in category.Value)
                 {
                     var sprite = sprites[spriteIndex];
+                    uint spriteWidth = sprite.Width + 2 * padding;
+                    uint spriteHeight = sprite.Height + 2 * padding;
 
-                    if (xOffset + sprite.Width <= maxWidth)
-                    {
-                        if (yOffset + sprite.Height > height)
-                            height = yOffset + sprite.Height;
-
-                        textureOffsets.Add(spriteIndex, new Position((int)xOffset, (int)yOffset));
-
-                        xOffset += sprite.Width;
-
-                        if (xOffset > width)
-                            width = xOffset;
-                    }
-                    else
+                    if (xOffset + spriteWidth > maxWidth)
                     {
                         xOffset = 0;
                         yOffset = height;
-
-                        height = yOffset + sprite.Height;
-
-                        textureOffsets.Add(spriteIndex, new Position((int)xOffset, (int)yOffset));
-
-                        xOffset += sprite.Width;
-
-                        if (xOffset > width)
-                            width = xOffset;
                     }
+
+                    if (yOffset + spriteHeight > height)
+                        height = yOffset + spriteHeight;
+
+                    textureOffsets.Add(spriteIndex, new Position((int)(xOffset + padding), (int)(yOffset + padding)));
+
+                    xOffset += spriteWidth;
+
+                    if (xOffset > width)
+                        width = xOffset;
                 }
 
                 if (xOffset > maxWidth - 360) // we do not expect sprites with a width greater than 360
@@ -187,7 +190,7 @@ namespace Freeserf.Renderer
             {
                 var sprite = sprites[offset.Key];
 
-                texture.AddSprite(offset.Value, sprite.GetData(), (int)sprite.Width, (int)sprite.Height);
+                texture.AddSprite(offset.Value, sprite.GetData(), (int)sprite.Width, (int)sprite.Height, (int)padding);
             }
 
             texture.Finish(0);
