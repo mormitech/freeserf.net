@@ -20,24 +20,51 @@ namespace Freeserf.Test.Freeserf.Core
         }
 
         [TestMethod]
-        public void ZoomGivesWholeScreenPixelsPerMenuPixelAndFits()
+        public void UiScaleOneKeepsTheOriginalLayout()
         {
             foreach (var screen in Screens)
             {
-                float scale = GuiScaling.For(screen).Scale;
+                var baseScaling = GuiScaling.For(screen);
+                var scaling = GuiScaling.Effective(screen, 1);
+
+                Assert.AreEqual(baseScaling.Scale, scaling.Scale);
+                Assert.AreEqual(GuiScaling.DesignWidth, scaling.LogicalWidth);
+                Assert.AreEqual(GuiScaling.DesignHeight, scaling.LogicalHeight);
+            }
+        }
+
+        [TestMethod]
+        public void UiScaleGivesWholeScreenPixelsAndKeepsTheGuiUsable()
+        {
+            foreach (var screen in Screens)
+            {
+                var baseScaling = GuiScaling.For(screen);
 
                 for (int uiScale = StartMenuLayout.MinUiScale; uiScale <= StartMenuLayout.MaxUiScale; ++uiScale)
                 {
-                    float zoom = StartMenuLayout.Zoom(screen, uiScale);
-                    float factor = scale * zoom;
+                    var scaling = GuiScaling.Effective(screen, uiScale);
+                    string name = $"{screen.Width}x{screen.Height} {uiScale}x";
 
-                    Assert.IsGreaterThanOrEqualTo(1.0f, zoom, $"{screen.Width}x{screen.Height} {uiScale}x");
+                    Assert.IsGreaterThanOrEqualTo(baseScaling.Scale, scaling.Scale, name);
 
-                    if (zoom > 1.0f)
-                        Assert.AreEqual(Math.Round(factor), factor, 0.001, $"{screen.Width}x{screen.Height} {uiScale}x: {factor}");
+                    if (scaling.Scale > baseScaling.Scale)
+                        Assert.AreEqual(Math.Round(scaling.Scale), scaling.Scale, 0.001, name);
 
-                    Assert.IsLessThanOrEqualTo(screen.Width + 0.5f, StartMenuLayout.BoxWidth * factor, $"{screen.Width}x{screen.Height} {uiScale}x");
-                    Assert.IsLessThanOrEqualTo(screen.Height + 0.5f, StartMenuLayout.BoxHeight * factor, $"{screen.Width}x{screen.Height} {uiScale}x");
+                    // the menu box, a popup and the panel bar fit
+                    Assert.IsGreaterThanOrEqualTo(StartMenuLayout.BoxWidth, scaling.LogicalWidth, name);
+                    Assert.IsGreaterThanOrEqualTo(StartMenuLayout.BoxHeight, scaling.LogicalHeight, name);
+                    Assert.IsGreaterThanOrEqualTo(200, scaling.LogicalHeight, name);
+
+                    // the logical gui fills the screen, centered
+                    Assert.IsLessThanOrEqualTo(screen.Width + 0.5f, scaling.LogicalWidth * scaling.Scale, name);
+                    Assert.IsLessThanOrEqualTo(screen.Height + 0.5f, scaling.LogicalHeight * scaling.Scale, name);
+                    Assert.IsGreaterThanOrEqualTo(0, scaling.OffsetX, name);
+                    Assert.IsGreaterThanOrEqualTo(0, scaling.OffsetY, name);
+
+                    // a click maps back to the gui pixel under it
+                    var center = scaling.ToGui(new Position(screen.Width / 2, screen.Height / 2));
+                    Assert.IsLessThanOrEqualTo(1, Math.Abs(center.X - scaling.LogicalWidth / 2), name);
+                    Assert.IsLessThanOrEqualTo(1, Math.Abs(center.Y - scaling.LogicalHeight / 2), name);
                 }
             }
         }
@@ -48,18 +75,15 @@ namespace Freeserf.Test.Freeserf.Core
             foreach (var screen in Screens)
             {
                 for (int uiScale = StartMenuLayout.MinUiScale; uiScale < StartMenuLayout.MaxUiScale; ++uiScale)
-                    Assert.IsLessThanOrEqualTo(StartMenuLayout.Zoom(screen, uiScale + 1), StartMenuLayout.Zoom(screen, uiScale));
+                    Assert.IsLessThanOrEqualTo(GuiScaling.Effective(screen, uiScale + 1).Scale, GuiScaling.Effective(screen, uiScale).Scale);
             }
         }
 
         [TestMethod]
         public void TwoTimesIsAboutTwiceTheNormalSize()
         {
-            // 1920x810: gui scale 1.6875, 2x = 3.375 screen pixels per menu pixel => snapped to 3
-            var screen = new Size(1920, 810);
-            float factor = GuiScaling.For(screen).Scale * StartMenuLayout.Zoom(screen, 2);
-
-            Assert.AreEqual(3.0f, factor, 0.001f);
+            // 1920x810: base scale 1.6875, 2x = 3.375 screen pixels per gui pixel => snapped to 3
+            Assert.AreEqual(3.0f, GuiScaling.Effective(new Size(1920, 810), 2).Scale, 0.001f);
         }
 
         [TestMethod]
@@ -68,11 +92,10 @@ namespace Freeserf.Test.Freeserf.Core
             foreach (var screen in Screens)
             {
                 var size = StartMenuLayout.BackgroundSize(screen);
-                float scale = GuiScaling.For(screen).Scale;
 
                 for (int uiScale = StartMenuLayout.MinUiScale; uiScale <= StartMenuLayout.MaxUiScale; ++uiScale)
                 {
-                    float factor = scale * StartMenuLayout.Zoom(screen, uiScale);
+                    float factor = GuiScaling.Effective(screen, uiScale).Scale;
 
                     Assert.IsGreaterThanOrEqualTo(screen.Width, size.Width * factor, $"{screen.Width}x{screen.Height} {uiScale}x");
                     Assert.IsGreaterThanOrEqualTo(screen.Height, size.Height * factor, $"{screen.Width}x{screen.Height} {uiScale}x");

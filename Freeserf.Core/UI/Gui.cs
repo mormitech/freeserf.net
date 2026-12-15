@@ -638,19 +638,20 @@ namespace Freeserf.UI
 
         Position PositionToGui(Position position)
         {
-            float guiZoom = renderView.GuiZoom;
+            var screen = renderView.VirtualScreen.Size;
+            float titleZoom = viewer?.MainInterface?.TitleZoom ?? 1.0f;
 
-            // undo the extra gui scaling around the screen center
-            if (guiZoom > 0.0f && !Misc.FloatEqual(guiZoom, 1.0f))
+            // undo the extra zoom of the title screen around the screen center
+            if (titleZoom > 0.0f && !Misc.FloatEqual(titleZoom, 1.0f))
             {
-                float centerX = 0.5f * renderView.VirtualScreen.Size.Width;
-                float centerY = 0.5f * renderView.VirtualScreen.Size.Height;
+                float centerX = 0.5f * screen.Width;
+                float centerY = 0.5f * screen.Height;
 
-                position = new Position(Misc.Round(centerX + (position.X - centerX) / guiZoom),
-                    Misc.Round(centerY + (position.Y - centerY) / guiZoom));
+                position = new Position(Misc.Round(centerX + (position.X - centerX) / titleZoom),
+                    Misc.Round(centerY + (position.Y - centerY) / titleZoom));
             }
 
-            return GuiScaling.For(renderView.VirtualScreen.Size).ToGui(position);
+            return GuiScaling.Effective(screen).ToGui(position);
         }
 
         public static Position PositionToGame(Position position, Render.IRenderView renderView)
@@ -676,12 +677,12 @@ namespace Freeserf.UI
 
         Size DeltaToGui(Size delta)
         {
-            float guiZoom = renderView.GuiZoom;
+            float titleZoom = viewer?.MainInterface?.TitleZoom ?? 1.0f;
 
-            if (guiZoom > 0.0f && !Misc.FloatEqual(guiZoom, 1.0f))
-                delta = new Size(Misc.Round(delta.Width / guiZoom), Misc.Round(delta.Height / guiZoom));
+            if (titleZoom > 0.0f && !Misc.FloatEqual(titleZoom, 1.0f))
+                delta = new Size(Misc.Round(delta.Width / titleZoom), Misc.Round(delta.Height / titleZoom));
 
-            return GuiScaling.For(renderView.VirtualScreen.Size).DeltaToGui(delta);
+            return GuiScaling.Effective(renderView.VirtualScreen.Size).DeltaToGui(delta);
         }
 
         public static Size DeltaToGame(Size delta, Render.IRenderView renderView)

@@ -43,10 +43,11 @@ namespace Freeserf.Render
         /// </summary>
         Position MapPanOffset { get; set; }
         /// <summary>
-        /// Extra scale factor of the gui layers around the screen center (1 = none).
-        /// Used to show the start menu large. Mouse input is mapped back by the gui.
+        /// Extra transformation of the gui layers: screen = position * scale + offset.
+        /// Used for the UI scale setting (and the title screen). Mouse input is
+        /// mapped back by the gui.
         /// </summary>
-        float GuiZoom { get; set; }
+        void SetGuiTransform(float scale, float offsetX, float offsetY);
         void ResetZoom();
         bool Fullscreen { get; set; }
 

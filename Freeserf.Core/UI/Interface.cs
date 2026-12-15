@@ -161,8 +161,8 @@ namespace Freeserf.UI
             cursorSprite.Layer = renderView.GetLayer(Freeserf.Layer.Cursor);
             cursorSprite.Visible = true;
 
-            var guiScaling = GuiScaling.For(renderView.VirtualScreen.Size);
-            SetSize(guiScaling.LogicalWidth, guiScaling.LogicalHeight); // original size (640x480) unless in touch mode
+            var guiScaling = GuiScaling.Effective(renderView.VirtualScreen.Size);
+            SetSize(guiScaling.LogicalWidth, guiScaling.LogicalHeight); // original size (640x480) unless in touch mode or with a UI scale
 
             Viewport = null;
 
@@ -521,18 +521,51 @@ namespace Freeserf.UI
             Layout();
         }
 
-        // The start menu box (352x200) is small inside the 640x480 gui.
-        // While it is shown (and nothing else is ingame) the gui is scaled up
-        // so that the box fills the window like in the original game.
-        void UpdateStartMenuZoom()
+        // Zoom of the title screen around the screen center (1 = none).
+        public float TitleZoom { get; private set; } = 1.0f;
+        float lastGuiScale = 1.0f, lastGuiOffsetX = 0.0f, lastGuiOffsetY = 0.0f;
+
+        // The gui layers are created with the base scaling (640x480 fitted into
+        // the screen). The UI scale setting enlarges the gui: the logical gui
+        // size follows the screen and a transformation maps the base scaling to
+        // the effective one. The title picture is zoomed to fit into the window.
+        void UpdateGuiTransform()
         {
-            float zoom = 1.0f;
+            var screen = RenderView.VirtualScreen.Size;
+            var baseScaling = GuiScaling.For(screen);
+            var scaling = GuiScaling.Effective(screen);
 
-            if (GameInitBox != null && GameInitBox.Displayed && !TitleScreenActive)
-                zoom = Render.StartMenuLayout.Zoom(RenderView.VirtualScreen.Size, UserConfig.Video.UiScale);
+            if (Width != scaling.LogicalWidth || Height != scaling.LogicalHeight)
+                SetSize(scaling.LogicalWidth, scaling.LogicalHeight);
 
-            if (!Misc.FloatEqual(RenderView.GuiZoom, zoom))
-                RenderView.GuiZoom = zoom;
+            float scale = baseScaling.Scale > 0.0f ? scaling.Scale / baseScaling.Scale : 1.0f;
+            float offsetX = scaling.OffsetX - baseScaling.OffsetX * scale;
+            float offsetY = scaling.OffsetY - baseScaling.OffsetY * scale;
+            float titleZoom = 1.0f;
+
+            if (TitleScreenActive && TitleScreen.PictureWidth > 0 && TitleScreen.PictureHeight > 0 && scaling.Scale > 0.0f)
+            {
+                // fit into the window, but not larger than with the base scaling
+                titleZoom = Math.Min(Math.Min(screen.Width * 0.98f / (TitleScreen.PictureWidth * scaling.Scale),
+                    screen.Height * 0.98f / (TitleScreen.PictureHeight * scaling.Scale)), 1.0f / scale);
+
+                float centerX = 0.5f * screen.Width;
+                float centerY = 0.5f * screen.Height;
+
+                scale *= titleZoom;
+                offsetX = centerX + (offsetX - centerX) * titleZoom;
+                offsetY = centerY + (offsetY - centerY) * titleZoom;
+            }
+
+            TitleZoom = titleZoom;
+
+            if (!Misc.FloatEqual(scale, lastGuiScale) || !Misc.FloatEqual(offsetX, lastGuiOffsetX) || !Misc.FloatEqual(offsetY, lastGuiOffsetY))
+            {
+                lastGuiScale = scale;
+                lastGuiOffsetX = offsetX;
+                lastGuiOffsetY = offsetY;
+                RenderView.SetGuiTransform(scale, offsetX, offsetY);
+            }
         }
 
         // Shows the title picture with the intro music in front of the start menu.
@@ -1159,7 +1192,7 @@ namespace Freeserf.UI
             GameInitBox?.UpdateServerSearch();
             Votes?.Update();
             TitleScreen?.Update();
-            UpdateStartMenuZoom();
+            UpdateGuiTransform();
 
             if (Game == null)
             {
@@ -1645,7 +1678,7 @@ namespace Freeserf.UI
                 int popupY = (PopupBox.Parent.Height - popupHeight) / 2;
 
                 // keep the popup above the panel bar in touch mode (the logical GUI is small)
-                if (GuiScaling.TouchMode && PanelBar != null && PopupBox.Parent == this)
+                if ((GuiScaling.TouchMode || Height < GuiScaling.DesignHeight) && PanelBar != null && PopupBox.Parent == this)
                     popupY = Math.Max(0, Math.Min(popupY, Height - 40 - popupHeight));
                 PopupBox.MoveTo(popupX, popupY);
                 PopupBox.SetSize(popupWidth, popupHeight);

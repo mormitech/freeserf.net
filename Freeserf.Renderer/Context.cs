@@ -82,34 +82,19 @@ namespace Freeserf.Renderer
             ApplyMatrix();
         }
 
-        float guiZoom = 1.0f;
-
-        public float GuiZoom
+        public void SetGuiTransform(float scale, float offsetX, float offsetY)
         {
-            get => guiZoom;
-            set
+            if (scale <= 0.0f)
+                scale = 1.0f;
+
+            if (Misc.FloatEqual(scale, 1.0f) && Misc.FloatEqual(offsetX, 0.0f) && Misc.FloatEqual(offsetY, 0.0f))
             {
-                if (value <= 0.0f)
-                    value = 1.0f;
-
-                if (Misc.FloatEqual(value, guiZoom))
-                    return;
-
-                guiZoom = value;
-
-                if (Misc.FloatEqual(guiZoom, 1.0f))
-                {
-                    State.GuiScaleMatrix = null;
-                }
-                else
-                {
-                    var x = 0.5f * width;
-                    var y = 0.5f * height;
-
-                    State.GuiScaleMatrix = Matrix4.CreateTranslationMatrix(x, y) *
-                        Matrix4.CreateScalingMatrix(guiZoom, guiZoom) *
-                        Matrix4.CreateTranslationMatrix(-x, -y);
-                }
+                State.GuiScaleMatrix = null;
+            }
+            else
+            {
+                State.GuiScaleMatrix = Matrix4.CreateTranslationMatrix(offsetX, offsetY) *
+                    Matrix4.CreateScalingMatrix(scale, scale);
             }
         }
 

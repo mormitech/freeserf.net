@@ -52,6 +52,53 @@ namespace Freeserf
 
         public static GuiScaling For(Size virtualScreen) => new GuiScaling(virtualScreen, TouchMode);
 
+        // Smallest logical gui size with a UI scale: the game init box (352x200),
+        // a popup (160) plus the panel bar (40) must fit.
+        public const int MinLogicalWidth = 360;
+        public const int MinLogicalHeight = 208;
+
+        GuiScaling(Size virtualScreen, float scale)
+        {
+            Scale = scale;
+            LogicalWidth = Math.Max(1, (int)(virtualScreen.Width / scale));
+            LogicalHeight = Math.Max(1, (int)(virtualScreen.Height / scale));
+            OffsetX = Misc.Round((virtualScreen.Width - LogicalWidth * Scale) / 2.0f);
+            OffsetY = Misc.Round((virtualScreen.Height - LogicalHeight * Scale) / 2.0f);
+        }
+
+        /// <summary>
+        /// The scaling which is really used: the base scaling (For) enlarged by the
+        /// UI scale setting. With a UI scale above 1 one gui pixel covers a whole
+        /// number of screen pixels (crisp pixels) and the logical gui size follows
+        /// the screen (like in touch mode): the panel stays at the bottom, popups
+        /// stay centered, everything is larger.
+        /// </summary>
+        public static GuiScaling Effective(Size virtualScreen) => Effective(virtualScreen, UserConfig.Video.UiScale);
+
+        public static GuiScaling Effective(Size virtualScreen, int uiScale)
+        {
+            var baseScaling = For(virtualScreen);
+
+            if (TouchMode || virtualScreen == null || virtualScreen.Width <= 0 || virtualScreen.Height <= 0)
+                return baseScaling;
+
+            uiScale = Math.Clamp(uiScale, Render.StartMenuLayout.MinUiScale, Render.StartMenuLayout.MaxUiScale);
+
+            if (uiScale <= 1)
+                return baseScaling;
+
+            float factor = Math.Min(baseScaling.Scale * uiScale,
+                Math.Min((float)virtualScreen.Width / MinLogicalWidth, (float)virtualScreen.Height / MinLogicalHeight));
+
+            if (factor >= 1.0f)
+                factor = (float)Math.Floor(factor);
+
+            if (factor <= baseScaling.Scale)
+                return baseScaling;
+
+            return new GuiScaling(virtualScreen, factor);
+        }
+
         public Position ToGui(Position position)
         {
             return new Position((int)Math.Floor((position.X - OffsetX) / Scale), (int)Math.Floor((position.Y - OffsetY) / Scale));

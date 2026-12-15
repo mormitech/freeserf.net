@@ -42,6 +42,9 @@ namespace Freeserf.UI
         readonly int pictureWidth;
         readonly int pictureHeight;
 
+        public int PictureWidth => pictureWidth;
+        public int PictureHeight => pictureHeight;
+
         public event EventHandler Closed;
 
         public TitleScreen(Interface interf)
@@ -72,7 +75,19 @@ namespace Freeserf.UI
         {
             // The black background covers the whole window, also the
             // borders outside of the 640x480 gui area.
-            var screen = GuiScaling.For(interf.RenderView.VirtualScreen.Size).CoverScreen();
+            var screen = GuiScaling.Effective(interf.RenderView.VirtualScreen.Size).CoverScreen();
+
+            // the title screen may be zoomed out to fit: cover more then
+            float titleZoom = interf.TitleZoom;
+
+            if (titleZoom > 0.0f && titleZoom < 1.0f)
+            {
+                int width = (int)Math.Ceiling(screen.Size.Width / titleZoom) + 2;
+                int height = (int)Math.Ceiling(screen.Size.Height / titleZoom) + 2;
+                int centerX = screen.Position.X + screen.Size.Width / 2;
+                int centerY = screen.Position.Y + screen.Size.Height / 2;
+                screen = new Rect(centerX - width / 2, centerY - height / 2, width, height);
+            }
 
             // Note: Resize before moving. The on-screen check of render nodes
             // is done when they are moved and uses their current size.

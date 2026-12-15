@@ -932,7 +932,7 @@ namespace Freeserf.UI
         {
             base.InternalDraw();
 
-            var screen = GuiScaling.For(interf.RenderView.VirtualScreen.Size).CoverScreen();
+            var screen = GuiScaling.Effective(interf.RenderView.VirtualScreen.Size).CoverScreen();
             // Resize before moving (the on-screen check uses the current size).
             startScreenBackdrop.Resize(screen.Size.Width, screen.Size.Height);
             startScreenBackdrop.X = screen.Position.X;

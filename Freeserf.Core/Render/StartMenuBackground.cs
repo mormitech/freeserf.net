@@ -24,8 +24,7 @@ namespace Freeserf.Render
     using PixelColor = Data.Sprite.Color;
 
     /// <summary>
-    /// Size and scaling of the start menu. The menu box (352x200) is shown
-    /// large: the gui is scaled up around the screen center while it is shown.
+    /// Size of the start menu and the range of the UI scale setting.
     /// </summary>
     public static class StartMenuLayout
     {
@@ -34,49 +33,18 @@ namespace Freeserf.Render
         public const int MinUiScale = 1;
         public const int MaxUiScale = 4;
         public const int DefaultUiScale = 2;
-        const float Fill = 0.95f;
-
-        /// <summary>
-        /// Extra gui zoom while the start menu is shown (1 = none).
-        /// The UI scale is relative to the normal size of the menu box.
-        /// The result is snapped so that one menu pixel covers a whole number
-        /// of screen pixels (even, crisp pixels), and the box always fits
-        /// into the window.
-        /// </summary>
-        public static float Zoom(Size screen, int uiScale)
-        {
-            if (GuiScaling.TouchMode || screen == null || screen.Width <= 0 || screen.Height <= 0)
-                return 1.0f;
-
-            float scale = GuiScaling.For(screen).Scale;
-
-            if (scale <= 0.0f)
-                return 1.0f;
-
-            uiScale = Math.Clamp(uiScale, MinUiScale, MaxUiScale);
-
-            // screen pixels per menu pixel
-            float wanted = scale * uiScale;
-            float fit = Math.Min(screen.Width * Fill / BoxWidth, screen.Height * Fill / BoxHeight);
-            float factor = Math.Min(wanted, fit);
-
-            if (factor >= 1.0f)
-                factor = (float)Math.Floor(factor);
-
-            return Math.Max(1.0f, factor / scale);
-        }
 
         /// <summary>
         /// Size in gui pixels of the background which covers the whole screen
-        /// while the start menu is shown (with the smallest UI scale, so it
-        /// also covers the screen with all larger ones).
+        /// while the start menu is shown (with the base scaling, so it also
+        /// covers the screen with every larger UI scale).
         /// </summary>
         public static Size BackgroundSize(Size screen)
         {
             if (screen == null || screen.Width <= 0 || screen.Height <= 0)
                 return new Size(BoxWidth, BoxHeight);
 
-            float factor = GuiScaling.For(screen).Scale * Zoom(screen, MinUiScale);
+            float factor = GuiScaling.For(screen).Scale;
 
             if (factor <= 0.0f)
                 return new Size(BoxWidth, BoxHeight);
