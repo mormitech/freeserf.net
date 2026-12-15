@@ -128,7 +128,8 @@ namespace Freeserf.Data
             Cursor,
             UIText, // new UI text font
             SpeedButtons, // new speed buttons (custom)
-            TitleScreen // title picture of the DOS version (SERFTITL.LBM)
+            TitleScreen, // title picture of the DOS version (SERFTITL.LBM)
+            StartMenuBackground // procedural plank background of the start menu
         }
 
         protected DataSource dataSource = null;

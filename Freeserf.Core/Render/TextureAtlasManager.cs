@@ -38,6 +38,8 @@ namespace Freeserf.Render
             TextureAtlasManager.factory = factory;
         }
 
+        public bool HasGuiType(Data.Resource type) => guiResourceOffsets.ContainsKey(type);
+
         public uint GetGuiTypeOffset(Data.Resource type)
         {
             if (!guiResourceOffsets.ContainsKey(type))
@@ -598,6 +600,21 @@ namespace Freeserf.Render
             }
 
             TitleScreenData.Current = titleScreen;
+
+            #endregion
+
+
+            #region Start menu background
+
+            var startMenuBackgroundSize = StartMenuBackground.Size;
+
+            if (startMenuBackgroundSize != null)
+            {
+                uint startMenuBackgroundIndex = speedButtonIndex + 20u;
+                guiResourceOffsets.Add(Data.Resource.StartMenuBackground, startMenuBackgroundIndex);
+                AddSprite(Layer.Gui, startMenuBackgroundIndex,
+                    StartMenuBackground.Generate(startMenuBackgroundSize.Width, startMenuBackgroundSize.Height));
+            }
 
             #endregion
 

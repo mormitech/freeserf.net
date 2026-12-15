@@ -528,20 +528,8 @@ namespace Freeserf.UI
         {
             float zoom = 1.0f;
 
-            if (!GuiScaling.TouchMode && GameInitBox != null && GameInitBox.Displayed && !TitleScreenActive &&
-                GameInitBox.Width > 0 && GameInitBox.Height > 0)
-            {
-                var screen = RenderView.VirtualScreen.Size;
-                float scale = GuiScaling.For(screen).Scale;
-                const float fill = 0.95f;
-
-                if (scale > 0.0f)
-                {
-                    zoom = Math.Min(screen.Width * fill / (GameInitBox.Width * scale),
-                        screen.Height * fill / (GameInitBox.Height * scale));
-                    zoom = Math.Max(1.0f, zoom);
-                }
-            }
+            if (GameInitBox != null && GameInitBox.Displayed && !TitleScreenActive)
+                zoom = Render.StartMenuLayout.Zoom(RenderView.VirtualScreen.Size, UserConfig.Video.UiScale);
 
             if (!Misc.FloatEqual(RenderView.GuiZoom, zoom))
                 RenderView.GuiZoom = zoom;

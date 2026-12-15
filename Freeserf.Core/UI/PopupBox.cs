@@ -345,6 +345,8 @@ namespace Freeserf.UI
             OptionsHideCursorWhileScrolling,
             OptionsResetCursorAfterScrolling,
             OptionsNextGenControls,
+            OptionsUiScaleMinus,
+            OptionsUiScalePlus,
             Demolish,
             OptionsSfx,
             Save,
@@ -2932,6 +2934,12 @@ namespace Freeserf.UI
             SetButton(112, 73, interf.GetOption(Option.HideCursorWhileScrolling) ? 288u : 220u, Action.OptionsHideCursorWhileScrolling);
             SetButton(112, 98, interf.GetOption(Option.ResetCursorAfterScrolling) ? 288u : 220u, Action.OptionsResetCursorAfterScrolling);
 
+            // Size of the start menu (relative to its normal size)
+            SetText(16, 120, Strings.Popup_UiScale);
+            SetText(80, 120, $"{UserConfig.Video.UiScale}x");
+            SetButton(96, 116, 220u, Action.OptionsUiScaleMinus);
+            SetButton(112, 116, 221u, Action.OptionsUiScalePlus);
+
             SetButton(104, 137, 61u, Action.ShowOptions); // flip
             SetButton(120, 137, 60u, closeAction); // exit
         }
@@ -4747,6 +4755,12 @@ namespace Freeserf.UI
                 case Action.OptionsNextGenControls:
                     interf.SwitchOption(Option.NextGenControls);
                     UserConfig.Game.Options = interf.Options;
+                    break;
+                case Action.OptionsUiScaleMinus:
+                case Action.OptionsUiScalePlus:
+                    UserConfig.Video.UiScale = Math.Clamp(UserConfig.Video.UiScale + (action == Action.OptionsUiScalePlus ? 1 : -1),
+                        Render.StartMenuLayout.MinUiScale, Render.StartMenuLayout.MaxUiScale);
+                    SetRedraw();
                     break;
                 case Action.QuitCancel:
                     if (Box == Type.QuitConfirm || Box == Type.NoSaveQuitConfirm || Box == Type.DiskMsg)

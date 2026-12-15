@@ -68,6 +68,7 @@ namespace Freeserf.Test.Freeserf.Core
             ["Popup_HideMouseWhileScrolling", "Hide mouse while scr."],
             ["Popup_ResetMouseAfterScrolling", "Reset mouse after scr."],
             ["Popup_NextGenControls", "Next-gen controls"],
+            ["Popup_UiScale", "UI scale"],
             ["Popup_Music", "Music"],
             ["Popup_SoundEffects", "Sound effects"],
             ["Popup_Volume", "Volume"],

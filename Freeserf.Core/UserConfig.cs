@@ -91,6 +91,8 @@ namespace Freeserf
             public static int ResolutionWidth { get; set; } = DefaultResolutionX;
             public static int ResolutionHeight { get; set; } = DefaultResolutionY;
             public static bool Fullscreen { get; set; } = DefaultFullscreen;
+            // Size of the start menu relative to its normal size (1-4).
+            public static int UiScale { get; set; } = Render.StartMenuLayout.DefaultUiScale;
         }
 
         public static class Input
@@ -222,6 +224,8 @@ namespace Freeserf
                 if (int.TryParse(configFile.Value(video, "resolution_height", DefaultResolutionY.ToString()), out int resolutionHeight))
                     Video.ResolutionHeight = resolutionHeight;
                 Video.Fullscreen = configFile.Value(video, "fullscreen", DefaultFullscreen);
+                Video.UiScale = Math.Clamp(configFile.Value(video, "ui_scale", Render.StartMenuLayout.DefaultUiScale),
+                    Render.StartMenuLayout.MinUiScale, Render.StartMenuLayout.MaxUiScale);
 
                 // Input
                 const string input = "input";
@@ -286,6 +290,7 @@ namespace Freeserf
                 configFile.SetValue(video, "resolution_width", Video.ResolutionWidth);
                 configFile.SetValue(video, "resolution_height", Video.ResolutionHeight);
                 configFile.SetValue(video, "fullscreen", Video.Fullscreen);
+                configFile.SetValue(video, "ui_scale", Video.UiScale);
 
                 // Input
                 const string input = "input";
@@ -343,6 +348,7 @@ namespace Freeserf
             Video.ResolutionWidth = DefaultResolutionX;
             Video.ResolutionHeight = DefaultResolutionY;
             Video.Fullscreen = DefaultFullscreen;
+            Video.UiScale = Render.StartMenuLayout.DefaultUiScale;
 
             Input.WheelSensitivity = DefaultWheelSensitivity;
 

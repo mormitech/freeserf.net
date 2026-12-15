@@ -128,6 +128,9 @@ namespace Freeserf
 
             var textureAtlas = TextureAtlasManager.Instance;
 
+            // The start menu background is generated for this screen size.
+            StartMenuBackground.Size = StartMenuLayout.BackgroundSize(VirtualScreen.Size);
+
             textureAtlas.AddAll(dataSource);
 
             foreach (Layer layer in Enum.GetValues(typeof(Layer)))

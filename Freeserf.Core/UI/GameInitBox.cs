@@ -433,6 +433,8 @@ namespace Freeserf.UI
         }
 
         readonly Render.IColoredRect startScreenBackdrop = null;
+        readonly Render.ILayerSprite startScreenBackground = null;
+        readonly Size startScreenBackgroundSize = null;
 
         public GameInitBox(Interface interf, GameType gameType)
             : base
@@ -448,6 +450,16 @@ namespace Freeserf.UI
             // the box in front. The intro game behind it is paused and covered.
             startScreenBackdrop = interf.RenderView.ColoredRectFactory.Create(0, 0, Render.Color.Black, 0);
             startScreenBackdrop.Layer = Layer;
+
+            // Procedural plank background (castle gate) in front of the black backdrop.
+            if (Render.TextureAtlasManager.Instance.HasGuiType(Data.Resource.StartMenuBackground) &&
+                Render.StartMenuBackground.Size != null)
+            {
+                startScreenBackgroundSize = new Size(Render.StartMenuBackground.Size);
+                startScreenBackground = CreateSprite(interf.RenderView.SpriteFactory, startScreenBackgroundSize.Width,
+                    startScreenBackgroundSize.Height, Data.Resource.StartMenuBackground, 0u, 1);
+                startScreenBackground.Layer = Layer;
+            }
 
             randomInput = new RandomInput(interf);
 
@@ -860,6 +872,9 @@ namespace Freeserf.UI
 
             startScreenBackdrop.Visible = false;
 
+            if (startScreenBackground != null)
+                startScreenBackground.Visible = false;
+
             for (int i = 0; i < Game.MAX_PLAYER_COUNT; ++i)
                 playerBoxes[i].Visible = false;
 
@@ -923,6 +938,14 @@ namespace Freeserf.UI
             startScreenBackdrop.X = screen.Position.X;
             startScreenBackdrop.Y = screen.Position.Y;
             startScreenBackdrop.Visible = Displayed;
+
+            if (startScreenBackground != null)
+            {
+                // centered on the screen center (= center of the menu box)
+                startScreenBackground.X = interf.Width / 2 - startScreenBackgroundSize.Width / 2;
+                startScreenBackground.Y = interf.Height / 2 - startScreenBackgroundSize.Height / 2;
+                startScreenBackground.Visible = Displayed;
+            }
 
             checkBoxServerValues.Text = Strings.Setup_ServerValues;
             checkBoxSameValues.Text = Strings.Setup_IdenticalValues;
