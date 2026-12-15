@@ -268,17 +268,47 @@ namespace Freeserf.UI
 
         public void MoveTo(int x, int y)
         {
+            bool moved = X != x || Y != y;
+
             X = x;
             Y = y;
 
-            SetRedraw();
+            // The children are positioned relative to this object, so their
+            // sprites must be placed again as well.
+            if (moved)
+                SetRedrawWithChildren();
+            else
+                SetRedraw();
         }
 
         public void SetSize(int width, int height)
         {
+            bool resized = Width != width || Height != height;
+
             Width = width;
             Height = height;
             Layout();
+
+            if (resized)
+                SetRedrawWithChildren();
+            else
+                SetRedraw();
+        }
+
+        void MarkRedrawRecursive()
+        {
+            redraw = true;
+
+            lock (children)
+            {
+                foreach (var child in children)
+                    child.MarkRedrawRecursive();
+            }
+        }
+
+        public void SetRedrawWithChildren()
+        {
+            MarkRedrawRecursive();
             SetRedraw();
         }
 
