@@ -66,7 +66,7 @@ namespace Freeserf.Render
     {
         public const int DefaultSeed = 21;
         public const int PlankWidth = 16;
-        const int BandHeight = 9;
+        public const int BandHeight = 9;
 
         static readonly PixelColor Light = Rgb(0xa8, 0x74, 0x3c);
         static readonly PixelColor Mid = Rgb(0x6f, 0x43, 0x20);
@@ -116,17 +116,32 @@ namespace Freeserf.Render
         }
 
         /// <summary>
-        /// Row of the iron straps (relative to the top) for the given height.
+        /// Rows of the iron straps (relative to the top). The background is centered
+        /// on the window and may be larger than the visible part (visibleHeight).
+        /// The straps run at 17% and 77% of the visible height, behind the menu box,
+        /// so they show left and right of it (castle gate).
         /// </summary>
-        // The background is centered on the menu box. The straps run just
-        // above and below the box.
-        public static int[] BandRows(int height) => new[]
+        public static int[] BandRows(int height, int visibleHeight = 0)
         {
-            height / 2 - StartMenuLayout.BoxHeight / 2 - BandHeight - 14,
-            height / 2 + StartMenuLayout.BoxHeight / 2 + 14
-        };
+            if (visibleHeight <= 0 || visibleHeight > height)
+                visibleHeight = height;
 
-        public static PixelColor[] GeneratePixels(int width, int height, int seed = DefaultSeed)
+            int top = (height - visibleHeight) / 2;
+
+            return new[]
+            {
+                top + (int)Math.Round(visibleHeight * 0.17),
+                top + (int)Math.Round(visibleHeight * 0.77)
+            };
+        }
+
+        /// <summary>
+        /// Visible height of the background in gui pixels while the start menu is
+        /// shown (0 = all of it).
+        /// </summary>
+        public static int VisibleHeight { get; set; } = 0;
+
+        public static PixelColor[] GeneratePixels(int width, int height, int seed = DefaultSeed, int visibleHeight = 0)
         {
             var pixels = new PixelColor[width * height];
             var random = new System.Random(seed);
@@ -143,7 +158,7 @@ namespace Freeserf.Render
             var iron = new Rgbf(Iron);
             var ironHighlight = new Rgbf(IronHighlight);
             var ironShadow = new Rgbf(IronShadow);
-            var bands = BandRows(height);
+            var bands = BandRows(height, visibleHeight);
 
             for (int y = 0; y < height; ++y)
             {
@@ -208,7 +223,7 @@ namespace Freeserf.Render
 
         public static Data.Sprite Generate(int width, int height, int seed = DefaultSeed)
         {
-            return Data.Sprite.CreateFromPixels((uint)width, (uint)height, GeneratePixels(width, height, seed));
+            return Data.Sprite.CreateFromPixels((uint)width, (uint)height, GeneratePixels(width, height, seed, VisibleHeight));
         }
 
         /// <summary>

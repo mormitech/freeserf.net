@@ -144,12 +144,17 @@ namespace Freeserf.Test.Freeserf.Core
         public void BackgroundHasPlankGapsAndIronStraps()
         {
             int width = 300, height = 260;
-            var pixels = StartMenuBackground.GeneratePixels(width, height);
-            var bands = StartMenuBackground.BandRows(height);
+            int visibleHeight = 222; // menu at 90% of the window height
+            var pixels = StartMenuBackground.GeneratePixels(width, height, StartMenuBackground.DefaultSeed, visibleHeight);
+            var bands = StartMenuBackground.BandRows(height, visibleHeight);
 
-            // the straps run above and below the menu box
-            Assert.IsLessThan(height / 2 - StartMenuLayout.BoxHeight / 2, bands[0]);
-            Assert.IsGreaterThan(height / 2 + StartMenuLayout.BoxHeight / 2, bands[1]);
+            // the straps are inside the visible part (behind the menu box, visible beside it)
+            int visibleTop = (height - visibleHeight) / 2;
+            foreach (int band in bands)
+            {
+                Assert.IsGreaterThanOrEqualTo(visibleTop, band);
+                Assert.IsLessThanOrEqualTo(visibleTop + visibleHeight - StartMenuBackground.BandHeight, band);
+            }
 
             // a strap is grey (iron), the wood is brown (red > blue)
             var iron = pixels[(bands[0] + 4) * width + 5];

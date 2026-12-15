@@ -3877,6 +3877,16 @@ namespace Freeserf.UI
 
         void HandleAction(Action action, int x, int y, object tag = null)
         {
+            HandleActionInternal(action, x, y, tag);
+
+            // Settings are saved at once (the game may be ended without saving the
+            // config, e.g. when it is killed).
+            if (action.ToString().StartsWith("Options", StringComparison.Ordinal))
+                UserConfig.SaveNow();
+        }
+
+        void HandleActionInternal(Action action, int x, int y, object tag = null)
+        {
             SetRedraw();
 
             var player = interf.Player;

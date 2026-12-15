@@ -385,6 +385,13 @@ namespace Freeserf.UI
 
             if (delayed)
             {
+                // The press already opened the build menu (or built something).
+                if (fastBuildHandledOnPress)
+                {
+                    fastBuildHandledOnPress = false;
+                    return true;
+                }
+
                 // if clicked into the viewport, close notifications and other popups
                 interf.CloseMessage();
                 interf.ClosePopup();
@@ -429,12 +436,33 @@ namespace Freeserf.UI
             // (Silk.NET waits for a possible second click), which made every
             // click on the map feel slow. A double click moves the cursor to the
             // same position, so this does not change its meaning.
+            fastBuildHandledOnPress = false;
+
+            // A press which can not become the second click of a double click
+            // (the last press was long enough ago or somewhere else).
+            bool noDoubleClickPossible = lastPressPosition != mapPosition ||
+                lastPressClock.ElapsedMilliseconds > DoubleClickWindow;
+            lastPressPosition = mapPosition;
+            lastPressClock.Restart();
+
             if (!interf.IsBuildingRoad && clickedNewMapPosition)
             {
                 interf.CloseMessage();
                 interf.ClosePopup();
                 interf.UpdateMapCursorPosition(mapPosition);
                 PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
+            }
+
+            // Fast building also reacts when the button is pressed (no waiting for the
+            // double click time). A double click on these positions has no other meaning.
+            // While the possible buildings are shown, a click on a building symbol opens
+            // the build menu at once. Flags (road building) still wait for the delayed
+            // click, as a double click on a flag opens its menu.
+            if (!interf.IsBuildingRoad && TryFastBuildOnPress(mapPosition, noDoubleClickPossible))
+            {
+                fastBuildHandledOnPress = true;
+                fastBuildPressPosition = mapPosition;
+                return true;
             }
 
             if (interf.IsBuildingRoad)
@@ -538,10 +566,86 @@ namespace Freeserf.UI
             return true;
         }
 
+        // Set when the press of a click already did the fast building action.
+        bool fastBuildHandledOnPress = false;
+        MapPos fastBuildPressPosition = Global.INVALID_MAPPOS;
+
+        // The double click time of the window (300 ms) plus a margin. Within it a
+        // second press on a flag may become a double click (flag menu).
+        const long DoubleClickWindow = 350;
+        readonly System.Diagnostics.Stopwatch lastPressClock = System.Diagnostics.Stopwatch.StartNew();
+        MapPos lastPressPosition = Global.INVALID_MAPPOS;
+
+        bool TryFastBuildOnPress(MapPos mapPosition, bool noDoubleClickPossible)
+        {
+            if (interf.AccessRights != Viewer.Access.Player || !interf.GetOption(Option.FastBuilding))
+                return false;
+
+            var game = interf.Game;
+            var player = interf.Player;
+
+            if (game == null || player == null)
+                return false;
+
+            if (game.Map.HasFlag(mapPosition))
+            {
+                // Click on the selected flag: start a road at once, unless this press may
+                // become a double click (which opens the flag menu).
+                if (clickedNewMapPosition || !player.HasCastle || !noDoubleClickPossible)
+                    return false;
+
+                interf.CloseMessage();
+                interf.ClosePopup();
+                interf.BuildRoadBegin();
+                return true;
+            }
+
+            if (!player.HasCastle)
+            {
+                // the castle only on the selected position (a second click)
+                if (clickedNewMapPosition || !game.CanBuildCastle(mapPosition, player))
+                    return false;
+
+                interf.CloseMessage();
+                interf.ClosePopup();
+                interf.BuildCastle();
+                return true;
+            }
+
+            if (game.CanBuildAnyBuilding(mapPosition, player))
+            {
+                if (clickedNewMapPosition && !ShowPossibleBuilds)
+                    return false;
+
+                interf.CloseMessage();
+                interf.ClosePopup();
+                if (game.CanBuildMine(mapPosition))
+                    interf.OpenPopup(PopupBox.Type.MineBuilding);
+                else
+                    interf.OpenPopup(game.CanBuildLarge(mapPosition) ? PopupBox.Type.BasicBldFlip : PopupBox.Type.BasicBld);
+                return true;
+            }
+
+            if (!clickedNewMapPosition && game.CanBuildFlag(mapPosition, player))
+            {
+                interf.CloseMessage();
+                interf.ClosePopup();
+                interf.BuildFlag();
+                return true;
+            }
+
+            return false;
+        }
+
         protected override bool HandleDoubleClick(int x, int y, Event.Button button)
         {
             if (!interf.Ingame)
                 return false;
+
+            // The second click of a double click already opened the build menu.
+            if (button == Event.Button.Left && fastBuildHandledOnPress &&
+                map.RenderMap.CoordinateSpace.ViewSpaceToTileSpace(new Position(x, y)) == fastBuildPressPosition)
+                return true;
 
             if (button == Event.Button.Right && interf.GetOption(Option.FastMapClick))
             {

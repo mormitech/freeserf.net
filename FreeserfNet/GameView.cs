@@ -130,6 +130,7 @@ namespace Freeserf
 
             // The start menu background is generated for this screen size.
             StartMenuBackground.Size = StartMenuLayout.BackgroundSize(VirtualScreen.Size);
+            StartMenuBackground.VisibleHeight = (int)(VirtualScreen.Size.Height / GuiScaling.StartMenu(VirtualScreen.Size).Scale);
 
             textureAtlas.AddAll(dataSource);
 

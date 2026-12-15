@@ -1977,6 +1977,12 @@ namespace Freeserf.UI
                 {
                     BuildRoadEnd();
                 }
+                else if (PanelBar != null && PanelBar.Displayed && PanelBar.Enabled)
+                {
+                    // Escape toggles the settler menu (game options, save, quit).
+                    PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
+                    PanelBar.OpenSettlerMenu();
+                }
             }
             else if (key == Event.SystemKey.F5)
             {

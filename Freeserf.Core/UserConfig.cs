@@ -261,6 +261,30 @@ namespace Freeserf
             }
         }
 
+        /// <summary>
+        /// Set for instances which must not write the user config (e.g. multiplayer tests).
+        /// </summary>
+        public static bool SavingDisabled { get; set; } = false;
+
+        /// <summary>
+        /// Saves the user config to its usual place right away.
+        /// </summary>
+        public static void SaveNow()
+        {
+            if (SavingDisabled || string.IsNullOrEmpty(FileSystem.Paths.UserConfigPath))
+                return;
+
+            try
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FileSystem.Paths.UserConfigPath));
+                Save(FileSystem.Paths.UserConfigPath);
+            }
+            catch
+            {
+                // ignore
+            }
+        }
+
         public static bool Save(string filename)
         {
             try

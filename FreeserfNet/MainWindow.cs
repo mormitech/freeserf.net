@@ -175,6 +175,9 @@ namespace Freeserf
                 if (initInfo.Fullscreen == null)
                     initInfo.Fullscreen = UserConfig.Video.Fullscreen;
 
+                // Test instances must not overwrite the user config.
+                UserConfig.SavingDisabled = initInfo.MultiplayerTest == true;
+
                 var screenSize = LimitResolution(initInfo.ScreenWidth, initInfo.ScreenHeight);
                 initInfo.ScreenWidth = screenSize.X;
                 initInfo.ScreenHeight = screenSize.Y;
@@ -558,7 +561,10 @@ namespace Freeserf
             gameView.Fullscreen = fullscreen;
 
             if (save)
+            {
                 UserConfig.Video.Fullscreen = gameView.Fullscreen;
+                UserConfig.SaveNow();
+            }
 
             return gameView.Fullscreen == fullscreen; // dit it work?
         }
@@ -586,6 +592,13 @@ namespace Freeserf
 
         // Next-gen controls drag the map with the middle button, conventional ones with the right button.
         static MouseButtons DragButton => NextGenControls ? MouseButtons.Middle : MouseButtons.Right;
+
+        // A single mouse event far away from the others while panning (e.g. the cursor
+        // warped to the window center when it is captured) is ignored. If the next
+        // event is near the suspicious one, it was a real jump: the drag continues
+        // from there without moving the map by the jump.
+        const int PanJumpThreshold = 150;
+        Vector2D<int>? suspiciousDragPosition = null;
 
         // Left button drags (next-gen controls): move popups and notifications.
         int lastLeftDragX = int.MinValue;
@@ -674,6 +687,7 @@ namespace Freeserf
         {
             if (!Initialized)
                 return;
+
 
             try
             {
@@ -881,12 +895,60 @@ namespace Freeserf
                 if (delta.X == 0 && delta.Y == 0)
                     return;
 
+                // A lost button release (e.g. while the window changed to or from
+                // fullscreen) would keep a drag going forever: trust the system state.
+                var systemButtons = MacMouse.PressedButtons();
+
+                if (systemButtons != null)
+                {
+                    var released = buttons & ~systemButtons.Value & (MouseButtons.Left | MouseButtons.Right | MouseButtons.Middle);
+
+                    if (released != MouseButtons.None)
+                    {
+                        buttons &= systemButtons.Value;
+
+                        if (released.HasFlag(MouseButtons.Left) && (lastLeftDragX != int.MinValue || leftDragged))
+                            OnMouseUp(position, MouseButtons.Left);
+                        if (released.HasFlag(DragButton) && lastDragX != int.MinValue)
+                            OnMouseUp(position, DragButton);
+                    }
+                }
+
                 UpdateMouseState(buttons);
 
                 if (buttons.HasFlag(DragButton))
                 {
                     if (lastDragX == int.MinValue)
                         return;
+
+                    int jumpX = Math.Abs(position.X - lastDragX);
+                    int jumpY = Math.Abs(position.Y - lastDragY);
+
+                    // only needed with the locked cursor (classic right button drag)
+                    if (!NextGenControls && (jumpX > PanJumpThreshold || jumpY > PanJumpThreshold))
+                    {
+                        if (suspiciousDragPosition != null &&
+                            Math.Abs(position.X - suspiciousDragPosition.Value.X) <= PanJumpThreshold &&
+                            Math.Abs(position.Y - suspiciousDragPosition.Value.Y) <= PanJumpThreshold)
+                        {
+                            // a real jump: continue from here
+                            suspiciousDragPosition = null;
+                            lastDragX = position.X;
+                            lastDragY = position.Y;
+                        }
+                        else
+                        {
+                            suspiciousDragPosition = position;
+                        }
+
+                        return;
+                    }
+
+                    suspiciousDragPosition = null;
+
+                    // grabbed map: the cursor moves along
+                    if (NextGenControls)
+                        gameView.SetCursorPosition(position.X, position.Y);
 
                     var dragButton = NextGenControls ? Event.Button.Middle : ConvertMouseButtons(buttons);
                     bool dragAllowed = gameView.NotifyDrag(position.X, position.Y, lastDragX - position.X, lastDragY - position.Y, dragButton);
@@ -950,7 +1012,7 @@ namespace Freeserf
                 lastDragX = int.MinValue;
                 lastDragY = int.MinValue;
                 CursorMode = CursorVisible ? CursorMode.Normal : CursorMode.Hidden;
-                if (scrolled && UserConfig.Game.Options.HasFlag(Option.ResetCursorAfterScrolling))
+                if (scrolled && !NextGenControls && UserConfig.Game.Options.HasFlag(Option.ResetCursorAfterScrolling))
                 {
                     CursorPosition = new Vector2(Width / 2, Height / 2);
                     gameView.SetCursorPosition(Width / 2, Height / 2);
@@ -1011,7 +1073,14 @@ namespace Freeserf
             {
                 lastDragX = position.X;
                 lastDragY = position.Y;
-                CursorMode = CursorMode.Disabled;
+                suspiciousDragPosition = null;
+
+                // Next-gen controls: the map is grabbed and the cursor moves with it.
+                // The classic right button drag locks the cursor like the original.
+                // (Locking the cursor warps it to the window center on macOS, which
+                // sometimes gives a wrong first mouse position.)
+                if (!NextGenControls)
+                    CursorMode = CursorMode.Disabled;
             }
 
             base.OnMouseDown(position, button);

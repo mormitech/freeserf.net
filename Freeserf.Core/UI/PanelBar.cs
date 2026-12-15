@@ -308,6 +308,17 @@ namespace Freeserf.UI
             }
         }
 
+        // Opens the settler menu (game options, save, quit) like the settings button.
+        internal void OpenSettlerMenu()
+        {
+            SetButton(0, ButtonId.BuildInactive);
+            SetButton(1, ButtonId.DestroyInactive);
+            SetButton(2, ButtonId.MapInactive);
+            SetButton(3, ButtonId.StatsInactive);
+            SetButton(4, ButtonId.SettStarred);
+            interf.OpenPopup(PopupBox.Type.SettlerMenu);
+        }
+
         protected override void InternalDraw()
         {
             DrawPanelFrame();
@@ -680,12 +691,7 @@ namespace Freeserf.UI
                     }
                     else
                     {
-                        SetButton(0, ButtonId.BuildInactive);
-                        SetButton(1, ButtonId.DestroyInactive);
-                        SetButton(2, ButtonId.MapInactive);
-                        SetButton(3, ButtonId.StatsInactive);
-                        SetButton(4, ButtonId.SettStarred);
-                        interf.OpenPopup(PopupBox.Type.SettlerMenu);
+                        OpenSettlerMenu();
                     }
                     break;
                 case ButtonId.Stats:
