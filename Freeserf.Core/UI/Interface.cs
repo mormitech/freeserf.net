@@ -166,7 +166,10 @@ namespace Freeserf.UI
 
             Viewport = null;
 
-            PanelBar = new PanelBar(this);
+            // The panel bar keeps its original size with every UI scale: it is drawn in
+            // its own layer with the base gui scaling and uses base gui coordinates.
+            PanelBar = CreateInLayer(Freeserf.Layer.GuiPanel, () => new PanelBar(this));
+            PanelBar.UnscaledGui = true;
             AddChild(PanelBar, 0, 0, false);
 
             GameInitBox = initBox;
@@ -206,6 +209,28 @@ namespace Freeserf.UI
             if (TitleScreen != null && TitleScreen.HandleEvent(e))
             {
                 return true;
+            }
+
+            // Dragging of popups and notifications (next-gen controls, left button)
+            if (e.Type == Event.Type.Drag && e.Button == Event.Button.Left)
+            {
+                HandleBoxDrag(e);
+                return true;
+            }
+
+            if (e.Type == Event.Type.StopDrag)
+                draggedBox = null;
+
+            // The panel bar uses base gui coordinates (not scaled with the UI scale).
+            if (PanelBar != null && IsPositionalEvent(e))
+            {
+                var panelEvent = ToBaseGuiEvent(e);
+
+                if (PanelBar.HandleEvent(panelEvent))
+                {
+                    ignoreNextDelayedClick = e.Type == Event.Type.Click;
+                    return true;
+                }
             }
 
             bool viewportActive = Ingame && Viewport != null;
@@ -461,6 +486,7 @@ namespace Freeserf.UI
             }
 
             PopupBox.Hide();
+            popupOffset = new Position(0, 0);
 
             // Note: The popup is only a child of the game init box if it was opened there.
             // Otherwise the parent would be reset while the popup is still a child of the
@@ -533,6 +559,11 @@ namespace Freeserf.UI
         {
             var screen = RenderView.VirtualScreen.Size;
             var baseScaling = GuiScaling.For(screen);
+
+            // The start menu has its own size (90% of the window height), the UI
+            // scale is only used ingame.
+            GuiScaling.StartMenuActive = GameInitBox != null && GameInitBox.Displayed;
+
             var scaling = GuiScaling.Effective(screen);
 
             if (Width != scaling.LogicalWidth || Height != scaling.LogicalHeight)
@@ -712,6 +743,7 @@ namespace Freeserf.UI
             NotificationBox.Displayed = false;
             DeleteChild(NotificationBox);
             NotificationBox = null;
+            notificationOffset = new Position(0, 0);
             Layout();
         }
 
@@ -1650,14 +1682,130 @@ namespace Freeserf.UI
             PanelBar?.Update();
         }
 
+        const int PanelWidth = 352;
+        const int PanelHeight = 40;
+
+        // Popups and notifications can be dragged (next-gen controls). Their offset
+        // from the default position (gui units) is kept until they are closed.
+        Position popupOffset = new Position(0, 0);
+        Position notificationOffset = new Position(0, 0);
+        GuiObject draggedBox = null;
+        Position dragAnchor = null;
+        Position dragStartOffset = null;
+
+        // Top of the panel bar in (UI scaled) gui coordinates.
+        int PanelTop
+        {
+            get
+            {
+                var screen = RenderView.VirtualScreen.Size;
+                var baseScaling = GuiScaling.For(screen);
+                var scaling = GuiScaling.Effective(screen);
+                float screenY = (baseScaling.LogicalHeight - PanelHeight) * baseScaling.Scale + baseScaling.OffsetY;
+
+                return Math.Min(Height, (int)Math.Floor((screenY - scaling.OffsetY) / scaling.Scale));
+            }
+        }
+
+        // Converts an event in (UI scaled) gui coordinates to base gui coordinates.
+        Event.EventArgs ToBaseGuiEvent(Event.EventArgs e)
+        {
+            var screen = RenderView.VirtualScreen.Size;
+            var baseScaling = GuiScaling.For(screen);
+            var scaling = GuiScaling.Effective(screen);
+
+            if (Misc.FloatEqual(baseScaling.Scale, scaling.Scale) && baseScaling.OffsetX == scaling.OffsetX && baseScaling.OffsetY == scaling.OffsetY)
+                return e;
+
+            float factor = scaling.Scale / baseScaling.Scale;
+            int x = Misc.Round((e.X * scaling.Scale + scaling.OffsetX - baseScaling.OffsetX) / baseScaling.Scale);
+            int y = Misc.Round((e.Y * scaling.Scale + scaling.OffsetY - baseScaling.OffsetY) / baseScaling.Scale);
+
+            return Event.EventArgs.Transform(e, x, y, Misc.Round(e.Dx * factor), Misc.Round(e.Dy * factor));
+        }
+
+        // Keeps a box inside the gui (and above the panel bar).
+        Position ClampBox(GuiObject parent, int x, int y, int width, int height)
+        {
+            int parentX = parent?.TotalX ?? 0;
+            int parentY = parent?.TotalY ?? 0;
+            int bottom = (PanelBar != null && PanelBar.Displayed) ? PanelTop : Height;
+            int totalX = Math.Max(0, Math.Min(parentX + x, Width - width));
+            int totalY = Math.Max(0, Math.Min(parentY + y, bottom - height));
+
+            return new Position(totalX - parentX, totalY - parentY);
+        }
+
+        void HandleBoxDrag(Event.EventArgs e)
+        {
+            if (!GetOption(Option.NextGenControls))
+                return;
+
+            // the drag delta is the last position minus the current one
+            if (draggedBox == null)
+            {
+                int startX = e.X + e.Dx;
+                int startY = e.Y + e.Dy;
+
+                if (NotificationBox != null && NotificationBox.Displayed && Contains(NotificationBox, startX, startY))
+                {
+                    draggedBox = NotificationBox;
+                    dragStartOffset = new Position(notificationOffset);
+                }
+                else if (PopupBox != null && PopupBox.Displayed && PopupBox.Parent != null && Contains(PopupBox, startX, startY))
+                {
+                    draggedBox = PopupBox;
+                    dragStartOffset = new Position(popupOffset);
+                }
+                else
+                {
+                    return;
+                }
+
+                dragAnchor = new Position(startX, startY);
+            }
+
+            var offset = new Position(dragStartOffset.X + e.X - dragAnchor.X, dragStartOffset.Y + e.Y - dragAnchor.Y);
+
+            if (draggedBox == PopupBox)
+                popupOffset = offset;
+            else if (draggedBox == NotificationBox)
+                notificationOffset = offset;
+            else
+                return;
+
+            Layout();
+
+            // the clamped position is the new offset (so dragging back works at once)
+            if (draggedBox == PopupBox && PopupBox.Parent != null)
+            {
+                int defaultX = (PopupBox.Parent.Width - 144) / 2;
+                int defaultY = (PopupBox.Parent.Height - 160) / 2;
+
+                if (PanelBar != null && PanelBar.Displayed && PopupBox.Parent == this)
+                    defaultY = Math.Max(0, Math.Min(defaultY, PanelTop - 160));
+
+                if (offset.X != PopupBox.X - defaultX || offset.Y != PopupBox.Y - defaultY)
+                {
+                    popupOffset = new Position(PopupBox.X - defaultX, PopupBox.Y - defaultY);
+                    dragStartOffset = new Position(dragStartOffset.X + popupOffset.X - offset.X, dragStartOffset.Y + popupOffset.Y - offset.Y);
+                }
+            }
+        }
+
+        static bool Contains(GuiObject box, int x, int y)
+        {
+            return x >= box.TotalX && y >= box.TotalY && x < box.TotalX + box.Width && y < box.TotalY + box.Height;
+        }
+
         protected override void Layout()
         {
             if (PanelBar != null)
             {
-                int panelWidth = 352;
-                int panelHeight = 40;
-                PanelBar.MoveTo((Width - panelWidth) / 2, Height - panelHeight);
-                PanelBar.SetSize(panelWidth, panelHeight);
+                // base gui coordinates (the panel bar is not scaled with the UI scale)
+                var baseScaling = GuiScaling.For(RenderView.VirtualScreen.Size);
+                PanelBar.MoveTo((baseScaling.LogicalWidth - PanelWidth) / 2, baseScaling.LogicalHeight - PanelHeight);
+                PanelBar.SetSize(PanelWidth, PanelHeight);
             }
 
             if (GameInitBox != null)
@@ -1677,10 +1825,12 @@ namespace Freeserf.UI
                 int popupX = (PopupBox.Parent.Width - popupWidth) / 2;
                 int popupY = (PopupBox.Parent.Height - popupHeight) / 2;
 
-                // keep the popup above the panel bar in touch mode (the logical GUI is small)
-                if ((GuiScaling.TouchMode || Height < GuiScaling.DesignHeight) && PanelBar != null && PopupBox.Parent == this)
-                    popupY = Math.Max(0, Math.Min(popupY, Height - 40 - popupHeight));
-                PopupBox.MoveTo(popupX, popupY);
+                // keep the popup above the panel bar (the logical GUI may be small)
+                if (PanelBar != null && PanelBar.Displayed && PopupBox.Parent == this)
+                    popupY = Math.Max(0, Math.Min(popupY, PanelTop - popupHeight));
+
+                var position = ClampBox(PopupBox.Parent, popupX + popupOffset.X, popupY + popupOffset.Y, popupWidth, popupHeight);
+                PopupBox.MoveTo(position.X, position.Y);
                 PopupBox.SetSize(popupWidth, popupHeight);
             }
 
@@ -1690,7 +1840,13 @@ namespace Freeserf.UI
                 int notificationBoxHeight = 160; // was 88
                 int notificationBoxX = (Width - notificationBoxWidth) / 2;
                 int notificationBoxY = (Height - notificationBoxHeight) / 2;
-                NotificationBox.MoveTo(notificationBoxX, notificationBoxY);
+
+                if (PanelBar != null && PanelBar.Displayed)
+                    notificationBoxY = Math.Max(0, Math.Min(notificationBoxY, PanelTop - notificationBoxHeight));
+
+                var position = ClampBox(this, notificationBoxX + notificationOffset.X, notificationBoxY + notificationOffset.Y,
+                    notificationBoxWidth, notificationBoxHeight);
+                NotificationBox.MoveTo(position.X, position.Y);
                 NotificationBox.SetSize(notificationBoxWidth, notificationBoxHeight);
             }
 

@@ -2934,7 +2934,7 @@ namespace Freeserf.UI
             SetButton(112, 73, interf.GetOption(Option.HideCursorWhileScrolling) ? 288u : 220u, Action.OptionsHideCursorWhileScrolling);
             SetButton(112, 98, interf.GetOption(Option.ResetCursorAfterScrolling) ? 288u : 220u, Action.OptionsResetCursorAfterScrolling);
 
-            // Size of the start menu (relative to its normal size)
+            // Size of the ingame menus (relative to their normal size)
             SetText(16, 120, Strings.Popup_UiScale);
             SetText(80, 120, $"{UserConfig.Video.UiScale}x");
             SetButton(96, 116, 220u, Action.OptionsUiScaleMinus);

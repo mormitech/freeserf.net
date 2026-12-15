@@ -91,7 +91,7 @@ namespace Freeserf
             public static int ResolutionWidth { get; set; } = DefaultResolutionX;
             public static int ResolutionHeight { get; set; } = DefaultResolutionY;
             public static bool Fullscreen { get; set; } = DefaultFullscreen;
-            // Size of the start menu relative to its normal size (1-4).
+            // Size of the ingame menus (popups, notifications) relative to their normal size (1-4).
             public static int UiScale { get; set; } = Render.StartMenuLayout.DefaultUiScale;
         }
 

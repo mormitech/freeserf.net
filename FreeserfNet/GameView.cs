@@ -142,8 +142,9 @@ namespace Freeserf
 
                 try
                 {
+                    // The panel bar layer uses the gui texture (it is not scaled with the UI scale).
                     var texture = (layer == Layer.Minimap) ? minimapTextureFactory.GetMinimapTexture() :
-                        textureAtlas.GetOrCreate(layer).Texture as Texture;
+                        textureAtlas.GetOrCreate(layer == Layer.GuiPanel ? Layer.Gui : layer).Texture as Texture;
 
 #if DEBUG
                     try
@@ -157,11 +158,11 @@ namespace Freeserf
 #endif
 
                     var renderLayer = Create(layer, texture,
-                        layer == Layer.Gui, // only the gui supports colored rects
+                        layer == Layer.Gui || layer == Layer.GuiPanel, // only the gui supports colored rects
                         null, // no color key for now
                         layer == Layer.GuiFont ? new Render.Color(115, 179, 67, 255) : null); // UI font uses green color overlay
 
-                    if (layer == Layer.Gui || layer == Layer.GuiBuildings || layer == Layer.Minimap)
+                    if (layer == Layer.Gui || layer == Layer.GuiPanel || layer == Layer.GuiBuildings || layer == Layer.Minimap)
                     {
                         // the gui needs uniform scaling + centering
                         var guiScaling = GuiScaling.For(VirtualScreen.Size);

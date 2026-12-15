@@ -587,6 +587,11 @@ namespace Freeserf
         // Next-gen controls drag the map with the middle button, conventional ones with the right button.
         static MouseButtons DragButton => NextGenControls ? MouseButtons.Middle : MouseButtons.Right;
 
+        // Left button drags (next-gen controls): move popups and notifications.
+        int lastLeftDragX = int.MinValue;
+        int lastLeftDragY = int.MinValue;
+        bool leftDragged = false;
+
         // Pinch to zoom on a trackpad (macOS, next-gen controls). The zoom factor follows the fingers.
         void OnMagnify(float magnification)
         {
@@ -904,6 +909,15 @@ namespace Freeserf
                     lastDragX = int.MinValue;
                     lastDragY = int.MinValue;
                     gameView.SetCursorPosition(position.X, position.Y);
+
+                    if (NextGenControls && buttons.HasFlag(MouseButtons.Left) && !buttons.HasFlag(MouseButtons.Right) &&
+                        lastLeftDragX != int.MinValue)
+                    {
+                        gameView.NotifyDrag(position.X, position.Y, lastLeftDragX - position.X, lastLeftDragY - position.Y, Event.Button.Left);
+                        leftDragged = true;
+                        lastLeftDragX = position.X;
+                        lastLeftDragY = position.Y;
+                    }
                 }
             }
             catch (Exception ex)
@@ -917,6 +931,18 @@ namespace Freeserf
         protected override void OnMouseUp(Vector2D<int> position, MouseButtons button)
         {
             UpdateMouseState(button, false);
+
+            if (!pressedMouseButtons[(int)MouseButtonIndex.Left])
+            {
+                lastLeftDragX = int.MinValue;
+                lastLeftDragY = int.MinValue;
+
+                if (leftDragged)
+                {
+                    leftDragged = false;
+                    gameView?.NotifyStopDrag();
+                }
+            }
 
             // restore cursor from successful locked dragging
             if (button.HasFlag(DragButton))
@@ -971,6 +997,13 @@ namespace Freeserf
                 {
                     ReportException("MouseDown", ex);
                 }
+            }
+
+            if (button.HasFlag(MouseButtons.Left))
+            {
+                lastLeftDragX = position.X;
+                lastLeftDragY = position.Y;
+                leftDragged = false;
             }
 
             // The map is dragged with the middle button (next-gen controls) or the right button.

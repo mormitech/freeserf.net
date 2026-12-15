@@ -104,6 +104,30 @@ namespace Freeserf.Test.Freeserf.Core
         }
 
         [TestMethod]
+        public void StartMenuFillsNinetyPercentOfTheHeightWithEveryUiScale()
+        {
+            foreach (var screen in Screens)
+            {
+                var scaling = GuiScaling.StartMenu(screen);
+                float boxHeight = StartMenuLayout.BoxHeight * scaling.Scale;
+                float boxWidth = StartMenuLayout.BoxWidth * scaling.Scale;
+                string name = $"{screen.Width}x{screen.Height}";
+
+                Assert.IsLessThanOrEqualTo(screen.Height * 0.9f + 0.5f, boxHeight, name);
+                Assert.IsLessThanOrEqualTo(screen.Width + 0.5f, boxWidth, name);
+                // limited by the height unless the window is very narrow
+                if (screen.Width * 0.95f >= StartMenuLayout.BoxWidth * screen.Height * 0.9f / StartMenuLayout.BoxHeight)
+                    Assert.AreEqual(screen.Height * 0.9f, boxHeight, 1.0f, name);
+                Assert.IsGreaterThanOrEqualTo(StartMenuLayout.BoxWidth, scaling.LogicalWidth, name);
+                Assert.IsGreaterThanOrEqualTo(StartMenuLayout.BoxHeight, scaling.LogicalHeight, name);
+                // the background covers the screen
+                var background = StartMenuLayout.BackgroundSize(screen);
+                Assert.IsGreaterThanOrEqualTo(screen.Width, background.Width * scaling.Scale, name);
+                Assert.IsGreaterThanOrEqualTo(screen.Height, background.Height * scaling.Scale, name);
+            }
+        }
+
+        [TestMethod]
         public void BackgroundIsDeterministicAndOpaque()
         {
             var first = StartMenuBackground.GeneratePixels(300, 260);

@@ -73,7 +73,34 @@ namespace Freeserf
         /// the screen (like in touch mode): the panel stays at the bottom, popups
         /// stay centered, everything is larger.
         /// </summary>
-        public static GuiScaling Effective(Size virtualScreen) => Effective(virtualScreen, UserConfig.Video.UiScale);
+        public static GuiScaling Effective(Size virtualScreen) => StartMenuActive
+            ? StartMenu(virtualScreen)
+            : Effective(virtualScreen, UserConfig.Video.UiScale);
+
+        /// <summary>
+        /// True while the start menu is shown (set by the interface). The start menu
+        /// is not scaled with the UI scale but always fills 90% of the window height.
+        /// </summary>
+        public static bool StartMenuActive { get; set; } = false;
+
+        public const float StartMenuHeightFill = 0.9f;
+        const float StartMenuWidthFill = 0.95f;
+
+        public static GuiScaling StartMenu(Size virtualScreen)
+        {
+            var baseScaling = For(virtualScreen);
+
+            if (TouchMode || virtualScreen == null || virtualScreen.Width <= 0 || virtualScreen.Height <= 0)
+                return baseScaling;
+
+            float factor = Math.Min(virtualScreen.Height * StartMenuHeightFill / Render.StartMenuLayout.BoxHeight,
+                virtualScreen.Width * StartMenuWidthFill / Render.StartMenuLayout.BoxWidth);
+
+            if (factor <= baseScaling.Scale)
+                return baseScaling;
+
+            return new GuiScaling(virtualScreen, factor);
+        }
 
         public static GuiScaling Effective(Size virtualScreen, int uiScale)
         {

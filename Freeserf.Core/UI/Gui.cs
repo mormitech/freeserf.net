@@ -162,9 +162,36 @@ namespace Freeserf.UI
 
         }
 
+        // Render layer of gui objects which are created now (see Interface: the panel bar
+        // is created in its own layer which is not scaled with the UI scale).
+        [ThreadStatic]
+        static Freeserf.Layer? creationLayer;
+
+        internal static T CreateInLayer<T>(Freeserf.Layer layer, Func<T> create)
+        {
+            var previous = creationLayer;
+            creationLayer = layer;
+
+            try
+            {
+                return create();
+            }
+            finally
+            {
+                creationLayer = previous;
+            }
+        }
+
+        /// <summary>
+        /// True for objects which are drawn with the base gui scaling (not scaled by
+        /// the UI scale). Their position is in base gui coordinates and the parent
+        /// passes positional events to them itself.
+        /// </summary>
+        internal bool UnscaledGui { get; set; } = false;
+
         protected GuiObject(Render.IRenderView renderView, Audio.IAudioInterface audioInterface)
         {
-            Layer = renderView.GetLayer(Freeserf.Layer.Gui);
+            Layer = renderView.GetLayer(creationLayer ?? Freeserf.Layer.Gui);
             Audio = audioInterface.AudioFactory.GetAudio();
         }
 
@@ -421,6 +448,14 @@ namespace Freeserf.UI
             }
         }
 
+        internal static bool IsPositionalEvent(Event.EventArgs e) =>
+            e.Type == Event.Type.Click ||
+            e.Type == Event.Type.DelayedClick ||
+            e.Type == Event.Type.DoubleClick ||
+            e.Type == Event.Type.SpecialClick ||
+            e.Type == Event.Type.Drag ||
+            e.Type == Event.Type.Wheel;
+
         public virtual bool HandleEvent(Event.EventArgs e)
         {
             if (!Enabled || !Displayed)
@@ -453,11 +488,17 @@ namespace Freeserf.UI
                 }
             }
 
+            bool positional = IsPositionalEvent(e);
+
             // Find the corresponding child element if any
             lock (children)
             {
                 foreach (var child in children)
                 {
+                    // unscaled children get positional events in their own coordinates (see Interface)
+                    if (positional && child.UnscaledGui)
+                        continue;
+
                     if (child.HandleEvent(e))
                     {
                         return true;

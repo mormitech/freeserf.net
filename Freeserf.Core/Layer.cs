@@ -51,7 +51,8 @@ namespace Freeserf
         GuiBuildings = 1 << 8, // we have to display buildings inside some windows (e.g. build menu)
         GuiFont = 1 << 9, // new UI fonts
         Minimap = 1 << 10,
-        Cursor = 1 << 11
+        Cursor = 1 << 11,
+        GuiPanel = 1 << 12 // the panel bar (gui sprites which are not scaled with the UI scale)
     }
 
     public partial class Global
@@ -71,7 +72,8 @@ namespace Freeserf
             0.97f,  // Gui Buildings
             0.97f,  // Gui Font
             0.97f,  // Minimap
-            0.98f   // Cursor
+            0.98f,  // Cursor
+            0.97f   // Gui panel
         };
     }
 }

@@ -199,7 +199,7 @@ namespace Freeserf.UI
 
             // player color indicator
             playerColorIndicator = interf.RenderView.ColoredRectFactory.Create(Width + 2, Height + 1, Render.Color.Transparent, 0);
-            playerColorIndicator.Layer = interf.RenderView.GetLayer(Freeserf.Layer.Gui);
+            playerColorIndicator.Layer = Layer; // the panel bar has its own layer
             playerColorIndicator.Visible = true;
 
             // background
