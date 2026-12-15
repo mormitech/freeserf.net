@@ -184,6 +184,13 @@ namespace Freeserf
 
                             return new Size(width, height);
                         };
+
+                        // Position and size are rounded separately. With a non-integer
+                        // scale this could leave a one pixel gap between adjacent gui
+                        // sprites (like the panel bar segments), so the size is taken
+                        // from the rounded edges instead.
+                        if (renderLayer is Freeserf.Renderer.RenderLayer guiRenderLayer)
+                            guiRenderLayer.SizeFromEdges = true;
                     }
                     else if (layer == Layer.GuiFont) // UI Font needs different scaling
                     {

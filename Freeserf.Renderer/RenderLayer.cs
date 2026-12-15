@@ -59,6 +59,23 @@ namespace Freeserf.Renderer
             set;
         } = null;
 
+        /// <summary>
+        /// Adjacent quads share their edges exactly also with a non-integer
+        /// position transformation (see RenderBuffer.SizeFromEdges).
+        /// Set it before anything is added to the layer.
+        /// </summary>
+        public bool SizeFromEdges
+        {
+            get => renderBuffer.SizeFromEdges;
+            set
+            {
+                renderBuffer.SizeFromEdges = value;
+
+                if (renderBufferColorRects != null)
+                    renderBufferColorRects.SizeFromEdges = value;
+            }
+        }
+
         readonly RenderBuffer renderBuffer = null;
         readonly RenderBuffer renderBufferColorRects = null;
         readonly Texture texture = null;

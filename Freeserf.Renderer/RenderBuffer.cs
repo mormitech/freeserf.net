@@ -118,6 +118,35 @@ namespace Freeserf.Renderer
                 vertexArrayObject.AddBuffer(TextureShader.DefaultTexCoordName, textureAtlasOffsetBuffer);
         }
 
+        /// <summary>
+        /// If set, the size of a quad is taken from its transformed edges:
+        /// width = transform(x + width) - transform(x). With a non-integer scale the
+        /// separately rounded position and size could leave a gap of one pixel
+        /// between adjacent quads. With this the right edge of a quad and the left
+        /// edge of its neighbour come from the same rounded value.
+        /// </summary>
+        public bool SizeFromEdges { get; set; } = false;
+
+        void Transform(ref Position position, ref Size size,
+            Render.PositionTransformation positionTransformation, Render.SizeTransformation sizeTransformation)
+        {
+            if (SizeFromEdges && positionTransformation != null)
+            {
+                var start = positionTransformation(position);
+                var end = positionTransformation(new Position(position.X + size.Width, position.Y + size.Height));
+
+                size = new Size(size.Width == 0 ? 0 : end.X - start.X, size.Height == 0 ? 0 : end.Y - start.Y);
+                position = start;
+                return;
+            }
+
+            if (positionTransformation != null)
+                position = positionTransformation(position);
+
+            if (sizeTransformation != null)
+                size = sizeTransformation(size);
+        }
+
         public int GetDrawIndex(Render.IColoredRect coloredRect,
             Render.PositionTransformation positionTransformation,
             Render.SizeTransformation sizeTransformation)
@@ -125,11 +154,7 @@ namespace Freeserf.Renderer
             var position = new Position(coloredRect.X, coloredRect.Y);
             var size = new Size(coloredRect.Width, coloredRect.Height);
 
-            if (positionTransformation != null)
-                position = positionTransformation(position);
-
-            if (sizeTransformation != null)
-                size = sizeTransformation(size);
+            Transform(ref position, ref size, positionTransformation, sizeTransformation);
 
             int index = positionBuffer.Add((short)position.X, (short)position.Y);
             positionBuffer.Add((short)(position.X + size.Width), (short)position.Y, index + 1);
@@ -173,11 +198,7 @@ namespace Freeserf.Renderer
             var position = new Position(sprite.X, sprite.Y);
             var size = new Size(sprite.Width, sprite.Height);
 
-            if (positionTransformation != null)
-                position = positionTransformation(position);
-
-            if (sizeTransformation != null)
-                size = sizeTransformation(size);
+            Transform(ref position, ref size, positionTransformation, sizeTransformation);
 
             int index = positionBuffer.Add((short)position.X, (short)position.Y);
             positionBuffer.Add((short)(position.X + size.Width), (short)position.Y, index + 1);
@@ -247,11 +268,7 @@ namespace Freeserf.Renderer
             var position = new Position(renderNode.X, renderNode.Y);
             var size = new Size(renderNode.Width, renderNode.Height);
 
-            if (positionTransformation != null)
-                position = positionTransformation(position);
-
-            if (sizeTransformation != null)
-                size = sizeTransformation(size);
+            Transform(ref position, ref size, positionTransformation, sizeTransformation);
 
             positionBuffer.Update(index, (short)position.X, (short)position.Y);
             positionBuffer.Update(index + 1, (short)(position.X + size.Width), (short)position.Y);
