@@ -416,17 +416,26 @@ namespace Freeserf.UI
                         return true;
                     }
 
-                    if (clickedNewMapPosition)
-                    {
-                        interf.UpdateMapCursorPosition(mapPosition);
-                        PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
-                    }
+                    // The map cursor was already moved when the button was pressed.
                 }
 
                 return true;
             }
 
             clickedNewMapPosition = interf.MapCursorPosition != mapPosition;
+
+            // Move the map cursor right away when the button is pressed. The
+            // delayed click only comes after the double click time has passed
+            // (Silk.NET waits for a possible second click), which made every
+            // click on the map feel slow. A double click moves the cursor to the
+            // same position, so this does not change its meaning.
+            if (!interf.IsBuildingRoad && clickedNewMapPosition)
+            {
+                interf.CloseMessage();
+                interf.ClosePopup();
+                interf.UpdateMapCursorPosition(mapPosition);
+                PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
+            }
 
             if (interf.IsBuildingRoad)
             {
