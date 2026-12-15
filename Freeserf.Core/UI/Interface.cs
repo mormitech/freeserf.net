@@ -105,6 +105,9 @@ namespace Freeserf.UI
         MapPos lastPathwayScrollPosition = Global.INVALID_MAPPOS;
         int buildingRoadValidDir;
         readonly Stack<RenderRoadSegment> buildingRoadSegments = new Stack<RenderRoadSegment>();
+        // Next-gen controls: the planned road (shown before it is built) and its target.
+        readonly List<RenderRoadSegment> plannedRoadSegments = new List<RenderRoadSegment>();
+        MapPos plannedRoadTarget = Global.INVALID_MAPPOS;
 
         int[] sfxQueue = new int[4];
 
@@ -220,6 +223,44 @@ namespace Freeserf.UI
 
             if (e.Type == Event.Type.StopDrag)
                 draggedBox = null;
+
+            // Next-gen controls: a right click on the map closes an open dialog (when
+            // the click is outside of it), otherwise it cancels the road which is being
+            // built (like the star button in the panel bar).
+            if (e.Type == Event.Type.Click && e.Button == Event.Button.Right &&
+                Ingame && GetOption(Option.NextGenControls))
+            {
+                var panelEvent = ToBaseGuiEvent(e);
+                bool onPanel = PanelBar != null && PanelBar.Displayed && Contains(PanelBar, panelEvent.X, panelEvent.Y);
+
+                if (!onPanel)
+                {
+                    if (NotificationBox != null && NotificationBox.Displayed)
+                    {
+                        if (!Contains(NotificationBox, e.X, e.Y))
+                        {
+                            PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
+                            CloseMessage();
+                            return true;
+                        }
+                    }
+                    else if (PopupBox != null && PopupBox.Displayed)
+                    {
+                        if (!Contains(PopupBox, e.X, e.Y))
+                        {
+                            PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
+                            ClosePopup();
+                            return true;
+                        }
+                    }
+                    else if (IsBuildingRoad)
+                    {
+                        PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
+                        BuildRoadEnd();
+                        return true;
+                    }
+                }
+            }
 
             // The panel bar uses base gui coordinates (not scaled with the UI scale).
             if (PanelBar != null && IsPositionalEvent(e))
@@ -1037,12 +1078,38 @@ namespace Freeserf.UI
             return Misc.BitTest(buildingRoadValidDir, (int)direction);
         }
 
+        void DemolishFlagRoads(MapPos flagPosition)
+        {
+            // A road which leaves and enters the flag (a loop) is removed with its first
+            // position, so the positions are checked again before each removal.
+            foreach (var roadPosition in Game.Map.GetFlagRoadPositions(flagPosition))
+            {
+                if (Game.Map.Paths(roadPosition) == 0 || !Game.CanDemolishRoad(roadPosition, Player))
+                    continue;
+
+                if (Viewer is ClientViewer clientViewer)
+                    clientViewer.SendUserAction(Network.UserActionData.CreateDemolishRoadUserAction(Network.Global.SpontaneousMessage, Game, roadPosition));
+                else if (Viewer.ViewerType == Viewer.Type.Server)
+                    Server.GameDirty = true;
+
+                Game.DemolishRoad(roadPosition, Player);
+            }
+        }
+
         public void DemolishObject()
         {
             DetermineMapCursorType();
 
             if (mapCursorType == CursorType.RemovableFlag)
             {
+                // Next-gen controls: the roads of a flag which can not be removed on its
+                // own are removed first (each up to the next flag).
+                if (!Game.CanDemolishFlag(mapCursorPosition, Player) &&
+                    GetOption(Option.NextGenControls) && Game.CanDemolishFlagWithRoads(mapCursorPosition, Player))
+                {
+                    DemolishFlagRoads(mapCursorPosition);
+                }
+
                 if (Viewer is ClientViewer clientViewer)
                     clientViewer.SendUserAction(Network.UserActionData.CreateDemolishFlagUserAction(Network.Global.SpontaneousMessage, Game, mapCursorPosition));
                 else if (Viewer.ViewerType == Viewer.Type.Server)
@@ -1342,7 +1409,40 @@ namespace Freeserf.UI
             }
         }
 
-        void AddBuildingRoadSegment(MapPos position, Direction direction)
+        // The target of the shown road plan (next-gen controls) or INVALID_MAPPOS.
+        public MapPos PlannedRoadTarget => plannedRoadTarget;
+
+        // Shows a planned road from the end of the road which is being built.
+        // It is only drawn, a second click on the target builds it.
+        public void ShowRoadPlan(Road plan, MapPos target)
+        {
+            ClearRoadPlan();
+
+            if (plan == null || plan.Length == 0 || !IsBuildingRoad)
+                return;
+
+            var position = buildingRoad.EndPosition;
+
+            foreach (var direction in plan.Directions.Reverse()) // enumerator of stack is reversed order
+            {
+                plannedRoadSegments.Add(CreateRoadSegment(position, direction));
+                position = Game.Map.Move(position, direction);
+            }
+
+            plannedRoadTarget = target;
+            UpdateBuildingRoadSegments();
+        }
+
+        public void ClearRoadPlan()
+        {
+            foreach (var segment in plannedRoadSegments)
+                segment?.Delete();
+
+            plannedRoadSegments.Clear();
+            plannedRoadTarget = Global.INVALID_MAPPOS;
+        }
+
+        RenderRoadSegment CreateRoadSegment(MapPos position, Direction direction)
         {
             // We only support road segments in direcitons Right, DownRight and Down.
             // So if it is another direction, we use the reverse direction with the opposite position.
@@ -1357,11 +1457,19 @@ namespace Freeserf.UI
 
             segment.Visible = true;
 
-            buildingRoadSegments.Push(segment);
+            return segment;
+        }
+
+        void AddBuildingRoadSegment(MapPos position, Direction direction)
+        {
+            ClearRoadPlan();
+            buildingRoadSegments.Push(CreateRoadSegment(position, direction));
         }
 
         void RemoveLastBuildingRoadSegment()
         {
+            ClearRoadPlan();
+
             if (buildingRoadSegments.Count > 0)
             {
                 buildingRoadSegments.Pop()?.Delete();
@@ -1374,10 +1482,17 @@ namespace Freeserf.UI
             {
                 segment.Update(Game.Map.RenderMap);
             }
+
+            foreach (var segment in plannedRoadSegments)
+            {
+                segment.Update(Game.Map.RenderMap);
+            }
         }
 
         void ClearBuildingRoadSegments()
         {
+            ClearRoadPlan();
+
             while (buildingRoadSegments.Count > 0)
             {
                 buildingRoadSegments.Pop()?.Delete();
@@ -1439,7 +1554,8 @@ namespace Freeserf.UI
             if (map.GetObject(position) == Map.Object.Flag &&
                 map.GetOwner(position) == player.Index)
             {
-                if (Game.CanDemolishFlag(position, player))
+                if (Game.CanDemolishFlag(position, player) ||
+                    (GetOption(Option.NextGenControls) && Game.CanDemolishFlagWithRoads(position, player)))
                 {
                     cursorType = CursorType.RemovableFlag;
                 }
@@ -1977,9 +2093,9 @@ namespace Freeserf.UI
                 {
                     BuildRoadEnd();
                 }
-                else if (PanelBar != null && PanelBar.Displayed && PanelBar.Enabled)
+                else if (GetOption(Option.NextGenControls) && PanelBar != null && PanelBar.Displayed && PanelBar.Enabled)
                 {
-                    // Escape toggles the settler menu (game options, save, quit).
+                    // Next-gen controls: Escape toggles the settler menu (game options, save, quit).
                     PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
                     PanelBar.OpenSettlerMenu();
                 }

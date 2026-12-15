@@ -40,6 +40,8 @@ namespace Freeserf.UI
         readonly IRenderLayer buildsLayer = null;
         readonly ILayerSprite[,] builds = null;
         readonly ILayerSprite[] mapCursorSprites = new ILayerSprite[7];
+        // Next-gen controls: the cursor at the target of a road plan (flag or new flag).
+        ILayerSprite roadPlanTargetSprite = null;
         bool clickedNewMapPosition = false;
         bool recheckMapCursorSprites = true;
         bool recheckPossibleBuilds = true;
@@ -101,6 +103,11 @@ namespace Freeserf.UI
                 mapCursorSprites[i].Layer = buildsLayer;
                 mapCursorSprites[i].Visible = true;
             }
+
+            offset = textureAtlas.GetOffset(46u);
+            roadPlanTargetSprite = interf.RenderView.SpriteFactory.Create(16, 9, offset.X, offset.Y, false, true) as ILayerSprite;
+            roadPlanTargetSprite.Layer = buildsLayer;
+            roadPlanTargetSprite.Visible = false;
         }
 
         public void CleanUp()
@@ -135,6 +142,9 @@ namespace Freeserf.UI
                 mapCursorSprites[i]?.Delete();
                 mapCursorSprites[i] = null;
             }
+
+            roadPlanTargetSprite?.Delete();
+            roadPlanTargetSprite = null;
         }
 
         // Called periodically when the game progresses. 
@@ -191,11 +201,22 @@ namespace Freeserf.UI
 
         #region Cursor and Builds
 
+        bool possibleBuildsHidden = false;
+
         void DrawMapCursor()
         {
+            // Next-gen controls: the possible buildings are hidden while a road is built.
+            bool hidePossibleBuilds = interf.IsBuildingRoad && interf.GetOption(Option.NextGenControls);
+
+            if (hidePossibleBuilds != possibleBuildsHidden)
+            {
+                possibleBuildsHidden = hidePossibleBuilds;
+                recheckPossibleBuilds = true;
+            }
+
             if (recheckPossibleBuilds)
             {
-                if (ShowPossibleBuilds)
+                if (ShowPossibleBuilds && !hidePossibleBuilds)
                     DrawMapCursorPossibleBuild();
                 else
                     ClearMapCursorPossibleBuild();
@@ -225,6 +246,35 @@ namespace Freeserf.UI
                 if (mapCursorSprite != null)
                     mapCursorSprite.Visible = Visible && Enabled;
             }
+
+            UpdateRoadPlanTarget();
+        }
+
+        // The road plan target shows the cursor with a flag (a new flag is built there)
+        // or the flag cursor (the road ends at an existing flag). It follows the map.
+        void UpdateRoadPlanTarget()
+        {
+            if (roadPlanTargetSprite == null)
+                return;
+
+            var target = interf.PlannedRoadTarget;
+
+            if (target == Global.INVALID_MAPPOS || !interf.IsBuildingRoad || map?.RenderMap == null)
+            {
+                roadPlanTargetSprite.Visible = false;
+                return;
+            }
+
+            uint spriteIndex = map.HasFlag(target) ? 50u : 46u;
+            var renderPos = map.RenderMap.CoordinateSpace.TileSpaceToViewSpace(target);
+            var spriteInfo = buildSpriteInfos[spriteIndex - 31u];
+            var textureAtlas = TextureAtlasManager.Instance.GetOrCreate(Freeserf.Layer.Builds);
+
+            roadPlanTargetSprite.Resize((int)spriteInfo.Width, (int)spriteInfo.Height);
+            roadPlanTargetSprite.X = TotalX + renderPos.X + spriteInfo.OffsetX;
+            roadPlanTargetSprite.Y = TotalY + renderPos.Y + spriteInfo.OffsetY;
+            roadPlanTargetSprite.TextureAtlasOffset = textureAtlas.GetOffset(spriteIndex);
+            roadPlanTargetSprite.Visible = Visible && Enabled;
         }
 
         void DrawMapCursorSprite(MapPos position, int index, uint spriteIndex)
@@ -465,6 +515,14 @@ namespace Freeserf.UI
                 return true;
             }
 
+            if (interf.IsBuildingRoad && interf.GetOption(Option.NextGenControls) && HandleRoadPlanClick(mapPosition))
+            {
+                // the delayed click and a double click of this press are done
+                fastBuildHandledOnPress = true;
+                fastBuildPressPosition = mapPosition;
+                return true;
+            }
+
             if (interf.IsBuildingRoad)
             {
                 int distanceX = map.DistanceX(interf.MapCursorPosition, mapPosition) + 1;
@@ -578,6 +636,11 @@ namespace Freeserf.UI
 
         bool TryFastBuildOnPress(MapPos mapPosition, bool noDoubleClickPossible)
         {
+            // Only with the next-gen controls. The conventional controls wait for the
+            // delayed click like the original game.
+            if (!interf.GetOption(Option.NextGenControls))
+                return false;
+
             if (interf.AccessRights != Viewer.Access.Player || !interf.GetOption(Option.FastBuilding))
                 return false;
 
@@ -637,6 +700,99 @@ namespace Freeserf.UI
             return false;
         }
 
+        // Next-gen controls: a click on a position which is not next to the end of the
+        // road being built shows the planned road (like in The Settlers II). A second
+        // click on the same position builds it. Returns false for the normal handling
+        // (one segment to a neighbor position).
+        bool HandleRoadPlanClick(MapPos mapPosition)
+        {
+            if (interf.AccessRights != Viewer.Access.Player || interf.Player == null)
+                return false;
+
+            var roadEndPosition = interf.GetBuildingRoad().EndPosition;
+
+            if (mapPosition == roadEndPosition)
+                return false;
+
+            for (int i = 0; i < 6; ++i)
+            {
+                if (map.Move(roadEndPosition, (Direction)i) == mapPosition)
+                    return false; // neighbor: one segment like before
+            }
+
+            interf.CloseMessage();
+            interf.ClosePopup();
+
+            if (mapPosition == interf.PlannedRoadTarget)
+            {
+                interf.ClearRoadPlan();
+                BuildRoadTo(mapPosition);
+                return true;
+            }
+
+            var plan = Pathfinder.FindShortestPath(map, roadEndPosition, mapPosition, interf.GetBuildingRoad(), int.MaxValue, true);
+
+            if (plan == null || plan.Length == 0)
+            {
+                interf.ClearRoadPlan();
+                PlaySound(Freeserf.Audio.Audio.TypeSfx.NotAccepted);
+            }
+            else
+            {
+                interf.ShowRoadPlan(plan, mapPosition);
+                PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
+            }
+
+            return true;
+        }
+
+        // Extends the road which is being built along the shortest path to the given
+        // position and builds a flag there if there is none (double click, or the
+        // second click on a road plan with the next-gen controls).
+        void BuildRoadTo(MapPos mapPosition)
+        {
+            var player = interf.Player;
+            var roadEndPosition = interf.GetBuildingRoad().EndPosition;
+            var road = Pathfinder.FindShortestPath(map, roadEndPosition, mapPosition, interf.GetBuildingRoad(), int.MaxValue, true);
+
+            if (road.Length != 0)
+            {
+                int result = interf.ExtendRoad(road);
+
+                if (result < 0)
+                {
+                    PlaySound(Freeserf.Audio.Audio.TypeSfx.NotAccepted);
+                }
+                else if (result == 1)
+                {
+                    PlaySound(Freeserf.Audio.Audio.TypeSfx.Accepted);
+                }
+                else
+                {
+                    interf.UpdateMapCursorPosition(interf.GetBuildingRoad().EndPosition);
+
+                    if (mapPosition == interf.MapCursorPosition && interf.Game.BuildFlag(mapPosition, player))
+                    {
+                        if (interf.Viewer is ClientViewer clientViewer)
+                            clientViewer.SendUserAction(Network.UserActionData.CreatePlaceFlagUserAction(Network.Global.SpontaneousMessage, interf.Game, interf.MapCursorPosition));
+                        else if (interf.Viewer.ViewerType == Viewer.Type.Server)
+                            interf.Server.GameDirty = true;
+
+                        if (!interf.BuildRoad())
+                            interf.UpdateMapCursorPosition(interf.GetBuildingRoad().EndPosition);
+                    }
+                    else
+                    {
+                        PlaySound(Freeserf.Audio.Audio.TypeSfx.NotAccepted);
+                    }
+                }
+            }
+            else
+            {
+                PlaySound(Freeserf.Audio.Audio.TypeSfx.NotAccepted);
+            }
+        }
+
         protected override bool HandleDoubleClick(int x, int y, Event.Button button)
         {
             if (!interf.Ingame)
@@ -669,45 +825,7 @@ namespace Freeserf.UI
             {
                 if (mapPosition != interf.MapCursorPosition)
                 {
-                    var roadEndPosition = interf.GetBuildingRoad().EndPosition;
-                    var road = Pathfinder.FindShortestPath(map, roadEndPosition, mapPosition, interf.GetBuildingRoad(), int.MaxValue, true);
-
-                    if (road.Length != 0)
-                    {
-                        int result = interf.ExtendRoad(road);
-
-                        if (result < 0)
-                        {
-                            PlaySound(Freeserf.Audio.Audio.TypeSfx.NotAccepted);
-                        }
-                        else if (result == 1)
-                        {
-                            PlaySound(Freeserf.Audio.Audio.TypeSfx.Accepted);
-                        }
-                        else
-                        {
-                            interf.UpdateMapCursorPosition(interf.GetBuildingRoad().EndPosition);
-
-                            if (mapPosition == interf.MapCursorPosition && interf.Game.BuildFlag(mapPosition, player))
-                            {
-                                if (interf.Viewer is ClientViewer clientViewer)
-                                    clientViewer.SendUserAction(Network.UserActionData.CreatePlaceFlagUserAction(Network.Global.SpontaneousMessage, interf.Game, interf.MapCursorPosition));
-                                else if (interf.Viewer.ViewerType == Viewer.Type.Server)
-                                    interf.Server.GameDirty = true;
-
-                                if (!interf.BuildRoad())
-                                    interf.UpdateMapCursorPosition(interf.GetBuildingRoad().EndPosition);
-                            }
-                            else
-                            {
-                                PlaySound(Freeserf.Audio.Audio.TypeSfx.NotAccepted);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        PlaySound(Freeserf.Audio.Audio.TypeSfx.NotAccepted);
-                    }
+                    BuildRoadTo(mapPosition);
                 }
                 else
                 {

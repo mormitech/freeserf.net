@@ -188,6 +188,14 @@ namespace Freeserf.UI
             panelButtons[1].DoubleClicked += PanelBarButton_DoubleClicked;
             panelButtons[2].DoubleClicked += PanelBarButton_DoubleClicked;
 
+            // Next-gen controls: the build, demolish and map buttons react when they are
+            // pressed (no waiting for a possible double click). A double click still does
+            // the special action afterwards. While a road is being built, the special
+            // click of the build button does nothing, so a double click is ignored there.
+            for (int i = 0; i < 3; ++i)
+                panelButtons[i].ClickOnPress = () => interf.GetOption(Option.NextGenControls);
+            panelButtons[0].DoubleClickAfterPress = () => !interf.IsBuildingRoad;
+
             panelButtonIds[0] = ButtonId.BuildInactive;
             panelButtonIds[1] = ButtonId.DestroyInactive;
             panelButtonIds[2] = ButtonId.Map;
@@ -246,13 +254,26 @@ namespace Freeserf.UI
             interf.OpenMessage();
         }
 
+        // Next-gen controls: a popup opened by the click of a button which is followed by
+        // a double click (special click) is closed again, as the first click was only
+        // done early because the double click was not known yet.
+        readonly System.Diagnostics.Stopwatch[] buttonClickClocks = new System.Diagnostics.Stopwatch[5];
+        readonly bool[] popupOpenedByClick = new bool[5];
+        const long DoubleClickWindow = 400;
+
         private void PanelBarButton_Clicked(object sender, Button.ClickEventArgs args)
         {
             for (int i = 0; i < 5; ++i)
             {
                 if (sender == panelButtons[i])
                 {
+                    bool popupOpenBefore = interf.PopupBox != null && interf.PopupBox.Displayed;
+
                     ButtonClick(i);
+
+                    popupOpenedByClick[i] = !popupOpenBefore && interf.PopupBox != null && interf.PopupBox.Displayed;
+                    buttonClickClocks[i] ??= new System.Diagnostics.Stopwatch();
+                    buttonClickClocks[i].Restart();
                     break;
                 }
             }
@@ -264,6 +285,13 @@ namespace Freeserf.UI
             {
                 if (sender == panelButtons[i])
                 {
+                    if (interf.GetOption(Option.NextGenControls) && popupOpenedByClick[i] &&
+                        buttonClickClocks[i] != null && buttonClickClocks[i].ElapsedMilliseconds < DoubleClickWindow)
+                    {
+                        popupOpenedByClick[i] = false;
+                        interf.ClosePopup();
+                    }
+
                     ButtonClick(i, true);
                     break;
                 }

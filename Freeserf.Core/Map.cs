@@ -2753,6 +2753,29 @@ namespace Freeserf
         /// <param name="direction">Direction to extend the road to</param>
         /// <param name="ownerIndex">Index of the player who builds the road</param>
         /// <returns></returns>
+        /// <summary>
+        /// The first path position of each road which leaves the flag at the given
+        /// position (one per direction). Demolishing the road at such a position
+        /// removes the whole road up to the next flag. The path to a building is
+        /// not included.
+        /// </summary>
+        public List<MapPos> GetFlagRoadPositions(MapPos flagPosition)
+        {
+            var positions = new List<MapPos>();
+            var cycle = DirectionCycleCW.CreateDefault();
+
+            foreach (var direction in cycle)
+            {
+                if (direction == Direction.UpLeft && HasBuilding(MoveUpLeft(flagPosition)))
+                    continue;
+
+                if (HasPath(flagPosition, direction))
+                    positions.Add(Move(flagPosition, direction));
+            }
+
+            return positions;
+        }
+
         public bool CanRoadEndOnExistingRoad(MapPos position, Direction direction, uint ownerIndex)
         {
             var otherPosition = Move(position, direction);

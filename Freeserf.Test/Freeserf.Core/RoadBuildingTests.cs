@@ -92,6 +92,59 @@ namespace Freeserf.Test.Freeserf.Core
         static uint ApproachPosition(Map map) => map.MoveDown(RoadPosition(map));
 
         [TestMethod]
+        public void FlagRoadPositions_RoadEnd_ShouldGiveTheFirstPathPosition()
+        {
+            var map = CreateMapWithRoad();
+
+            var positions = map.GetFlagRoadPositions(map.Position(8, 10));
+
+            CollectionAssert.AreEqual(new[] { map.Position(9, 10) }, positions.ToArray(),
+                "A flag at the end of a road should give the road position next to it.");
+        }
+
+        [TestMethod]
+        public void FlagRoadPositions_SeveralRoads_ShouldGiveOnePositionPerRoad()
+        {
+            var map = CreateMapWithRoad();
+            var flagPosition = map.Position(14, 10);
+
+            // A second road leaving the flag downwards to another flag.
+            var position = flagPosition;
+
+            for (int i = 0; i < 4; ++i)
+            {
+                map.AddPath(position, Direction.Down);
+                position = map.MoveDown(position);
+                map.AddPath(position, Direction.Up);
+            }
+
+            map.SetObject(position, Map.Object.Flag, 3);
+
+            var positions = map.GetFlagRoadPositions(flagPosition);
+
+            Assert.AreEqual(2, positions.Count, "Each road of the flag should give one position.");
+            CollectionAssert.Contains(positions, map.Position(13, 10));
+            CollectionAssert.Contains(positions, map.MoveDown(flagPosition));
+
+            foreach (var roadPosition in positions)
+            {
+                Assert.IsFalse(map.HasFlag(roadPosition), "A road position must not be a flag.");
+                Assert.AreNotEqual(0u, map.Paths(roadPosition), "A road position must be on the road.");
+            }
+        }
+
+        [TestMethod]
+        public void FlagRoadPositions_FlagWithoutRoads_ShouldGiveNothing()
+        {
+            var map = CreateMapWithRoad();
+            var flagPosition = map.Position(8, 16);
+
+            map.SetObject(flagPosition, Map.Object.Flag, 4);
+
+            Assert.AreEqual(0, map.GetFlagRoadPositions(flagPosition).Count);
+        }
+
+        [TestMethod]
         public void RoadOnExistingRoad_ShouldBeAllowedAsRoadEnd()
         {
             var map = CreateMapWithRoad();

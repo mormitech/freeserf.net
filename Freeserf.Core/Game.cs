@@ -1307,6 +1307,35 @@ namespace Freeserf
         }
 
         /// <summary>
+        /// Next-gen controls: a flag which can not be removed on its own (e.g. a road
+        /// ends there or more than two roads meet) can be removed together with all
+        /// of its roads. Each road is removed up to the next flag.
+        /// </summary>
+        internal bool CanDemolishFlagWithRoads(MapPos position, Player player)
+        {
+            if (Map.GetObject(position) != Map.Object.Flag || Map.GetOwner(position) != player.Index)
+                return false;
+
+            var flag = Flags[Map.GetObjectIndex(position)];
+
+            if (flag == null || flag.HasBuilding || flag.Player != player.Index)
+                return false;
+
+            var roadPositions = Map.GetFlagRoadPositions(position);
+
+            if (roadPositions.Count == 0)
+                return false;
+
+            foreach (var roadPosition in roadPositions)
+            {
+                if (!CanDemolishRoad(roadPosition, player))
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// Check whether road can be demolished.
         /// </summary>
         internal bool CanDemolishRoad(MapPos position, Player player)

@@ -51,17 +51,68 @@ namespace Freeserf.UI
 
         protected override int HitSlop => 2;
 
+        // If set and true when the button is pressed, a button with a double click handler
+        // reacts at once instead of waiting for a possible double click (next-gen controls).
+        public System.Func<bool> ClickOnPress { get; set; } = null;
+        // Evaluated before a click on press: false if a following double click must be
+        // ignored (its special action makes no sense after the click). Default: allowed.
+        public System.Func<bool> DoubleClickAfterPress { get; set; } = null;
+
+        bool clickedOnPress = false;
+        bool doubleClickAllowed = true;
+        readonly System.Diagnostics.Stopwatch clickedOnPressClock = new System.Diagnostics.Stopwatch();
+        // A second press within the double click time of the window (300 ms) belongs
+        // to a double click. The double click event itself may come a bit later.
+        const long SecondPressWindow = 300;
+        const long DoubleClickWindow = 400;
+
+        bool RecentlyClickedOnPress(long window) =>
+            clickedOnPressClock.IsRunning && clickedOnPressClock.ElapsedMilliseconds < window;
+
         protected override bool HandleClickLeft(int x, int y, bool delayed)
         {
-            // If the button has a double click handler, a normal click must be delayed
-            if (DoubleClicked != null == delayed)
-                Clicked?.Invoke(this, new ClickEventArgs(x - TotalX, y - TotalY));
+            if (!delayed)
+            {
+                if (DoubleClicked == null)
+                {
+                    // Without a double click handler the click is done at once.
+                    Clicked?.Invoke(this, new ClickEventArgs(x - TotalX, y - TotalY));
+                }
+                else if (ClickOnPress?.Invoke() == true)
+                {
+                    clickedOnPress = true;
+
+                    // The second press of a double click: the double click does the rest.
+                    if (!RecentlyClickedOnPress(SecondPressWindow))
+                    {
+                        doubleClickAllowed = DoubleClickAfterPress?.Invoke() ?? true;
+                        clickedOnPressClock.Restart();
+                        Clicked?.Invoke(this, new ClickEventArgs(x - TotalX, y - TotalY));
+                    }
+                }
+                else
+                {
+                    clickedOnPress = false;
+                }
+            }
+            else if (DoubleClicked != null)
+            {
+                // If the button has a double click handler, a normal click must be delayed
+                if (!clickedOnPress)
+                    Clicked?.Invoke(this, new ClickEventArgs(x - TotalX, y - TotalY));
+
+                clickedOnPress = false;
+            }
 
             return true;
         }
 
         protected override bool HandleDoubleClick(int x, int y, Event.Button button)
         {
+            // The first click of this double click was done when it was pressed.
+            if (RecentlyClickedOnPress(DoubleClickWindow) && !doubleClickAllowed)
+                return true;
+
             DoubleClicked?.Invoke(this, new ClickEventArgs(x - TotalX, y - TotalY));
 
             return true;
