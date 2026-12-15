@@ -64,13 +64,11 @@ namespace Freeserf.UI
         {
             // The black background covers the whole window, also the
             // borders outside of the 640x480 gui area.
-            var guiScaling = GuiScaling.For(interf.RenderView.VirtualScreen.Size);
-            int borderX = guiScaling.Scale > 0.0f ? (int)Math.Ceiling(guiScaling.OffsetX / guiScaling.Scale) + 1 : 0;
-            int borderY = guiScaling.Scale > 0.0f ? (int)Math.Ceiling(guiScaling.OffsetY / guiScaling.Scale) + 1 : 0;
+            var screen = GuiScaling.For(interf.RenderView.VirtualScreen.Size).CoverScreen();
 
-            background.X = TotalX - borderX;
-            background.Y = TotalY - borderY;
-            background.Resize(Width + 2 * borderX, Height + 2 * borderY);
+            background.X = screen.Position.X;
+            background.Y = screen.Position.Y;
+            background.Resize(screen.Size.Width, screen.Size.Height);
             background.Visible = Displayed;
 
             picture.X = TotalX + (Width - pictureWidth) / 2;

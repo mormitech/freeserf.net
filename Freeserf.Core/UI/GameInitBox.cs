@@ -432,6 +432,8 @@ namespace Freeserf.UI
             }
         }
 
+        readonly Render.IColoredRect startScreenBackdrop = null;
+
         public GameInitBox(Interface interf, GameType gameType)
             : base
             (
@@ -441,6 +443,11 @@ namespace Freeserf.UI
             )
         {
             this.interf = interf;
+
+            // Like in the original game the start screen is static: a black screen with
+            // the box in front. The intro game behind it is paused and covered.
+            startScreenBackdrop = interf.RenderView.ColoredRectFactory.Create(0, 0, Render.Color.Black, 0);
+            startScreenBackdrop.Layer = Layer;
 
             randomInput = new RandomInput(interf);
 
@@ -851,6 +858,8 @@ namespace Freeserf.UI
         {
             base.InternalHide();
 
+            startScreenBackdrop.Visible = false;
+
             for (int i = 0; i < Game.MAX_PLAYER_COUNT; ++i)
                 playerBoxes[i].Visible = false;
 
@@ -907,6 +916,13 @@ namespace Freeserf.UI
         protected override void InternalDraw()
         {
             base.InternalDraw();
+
+            var screen = GuiScaling.For(interf.RenderView.VirtualScreen.Size).CoverScreen();
+            startScreenBackdrop.X = screen.Position.X;
+            startScreenBackdrop.Y = screen.Position.Y;
+            startScreenBackdrop.Resize(screen.Size.Width, screen.Size.Height);
+            startScreenBackdrop.Visible = Displayed;
+
             checkBoxServerValues.Text = Strings.Setup_ServerValues;
             checkBoxSameValues.Text = Strings.Setup_IdenticalValues;
 

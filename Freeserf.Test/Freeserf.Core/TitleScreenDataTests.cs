@@ -9,8 +9,13 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Freeserf.Test.Freeserf.Core
 {
     [TestClass]
+    [DoNotParallelize] // changes the working directory
     public class TitleScreenDataTests
     {
+        class TestData : global::Freeserf.Data.Data
+        {
+        }
+
         static string DosDataDirectory
         {
             get
@@ -171,6 +176,41 @@ namespace Freeserf.Test.Freeserf.Core
             var xmi = new XMI(new global::Freeserf.Data.Buffer(data.IntroMusic));
 
             Assert.IsTrue(xmi.NumEvents > 100, $"Intro music has only {xmi.NumEvents} events.");
+        }
+
+        [TestMethod]
+        public void FindsTheTitleScreenAfterTheWorkingDirectoryChanged()
+        {
+            // The launcher starts the game in the data directory, so the data is
+            // found through ".". On macOS GLFW changes the working directory when
+            // the window is created. The title screen must still be found.
+            var directory = DosDataDirectory;
+
+            if (!Directory.Exists(directory) || !File.Exists(Path.Combine(directory, TitleScreenData.PictureFileName)))
+                Assert.Inconclusive($"No {TitleScreenData.PictureFileName} in '{directory}'.");
+
+            var previousDirectory = Environment.CurrentDirectory;
+            var otherDirectory = Path.Combine(Path.GetTempPath(), "freeserf-cwd-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(otherDirectory);
+
+            try
+            {
+                Environment.CurrentDirectory = directory;
+
+                var data = new TestData();
+                Assert.IsTrue(data.Load("."));
+                var dataSource = data.GetDataSource();
+                Assert.IsTrue(Path.IsPathRooted(dataSource.Path), $"Data path '{dataSource.Path}' is relative.");
+
+                Environment.CurrentDirectory = otherDirectory;
+
+                Assert.IsNotNull(TitleScreenData.Load(dataSource));
+            }
+            finally
+            {
+                Environment.CurrentDirectory = previousDirectory;
+                Directory.Delete(otherDirectory, true);
+            }
         }
     }
 }

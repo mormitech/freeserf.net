@@ -57,6 +57,18 @@ namespace Freeserf
             return new Position((int)Math.Floor((position.X - OffsetX) / Scale), (int)Math.Floor((position.Y - OffsetY) / Scale));
         }
 
+        /// <summary>
+        /// Returns the area in GUI coordinates that covers the whole screen,
+        /// also the borders outside of the GUI area.
+        /// </summary>
+        public Rect CoverScreen()
+        {
+            int borderX = Scale > 0.0f ? (int)Math.Ceiling(OffsetX / Scale) + 1 : 0;
+            int borderY = Scale > 0.0f ? (int)Math.Ceiling(OffsetY / Scale) + 1 : 0;
+
+            return new Rect(-borderX, -borderY, LogicalWidth + 2 * borderX, LogicalHeight + 2 * borderY);
+        }
+
         public Size DeltaToGui(Size delta)
         {
             return new Size(Misc.Round(delta.Width / Scale), Misc.Round(delta.Height / Scale));

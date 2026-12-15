@@ -491,6 +491,10 @@ namespace Freeserf.UI
             // the following code will start the intro mission that is played in the background while the GameInitBox is active
             GameManager.Instance.StartGame(GameInfo.GetIntroMission(), RenderView, AudioInterface);
 
+            // The start screen is static like in the original game. The intro game
+            // stays paused (and covered) until a real game is started.
+            GameManager.Instance.GetCurrentGame()?.Pause();
+
             ClosePopup();
 
             RenderView.ResetZoom();

@@ -163,7 +163,21 @@ namespace Freeserf.Data
 
             foreach (var searchPath in searchPaths)
             {
-                var source = new DataSourceMixed(searchPath);
+                // Use absolute paths. On macOS GLFW changes the working directory to
+                // the Resources folder of the app bundle when the window is created,
+                // so a relative path (like ".") would point somewhere else later on.
+                string absolutePath = searchPath;
+
+                try
+                {
+                    absolutePath = System.IO.Path.GetFullPath(searchPath);
+                }
+                catch
+                {
+                    // keep the path as it is
+                }
+
+                var source = new DataSourceMixed(absolutePath);
 
                 if (source.Check())
                 {
