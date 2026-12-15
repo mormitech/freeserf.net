@@ -7,8 +7,8 @@
   -->
   <PropertyGroup>
     <FreeserfVersionMajor>2</FreeserfVersionMajor>
-    <FreeserfVersionMinor>2</FreeserfVersionMinor>
-    <FreeserfVersionPatch>12</FreeserfVersionPatch>
+    <FreeserfVersionMinor>3</FreeserfVersionMinor>
+    <FreeserfVersionPatch>0</FreeserfVersionPatch>
 
     <Version>$(FreeserfVersionMajor).$(FreeserfVersionMinor).$(FreeserfVersionPatch)</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
