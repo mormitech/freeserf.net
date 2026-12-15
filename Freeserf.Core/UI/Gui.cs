@@ -636,7 +636,22 @@ namespace Freeserf.UI
             viewer.DrawCursor(x, y);
         }
 
-        Position PositionToGui(Position position) => GuiScaling.For(renderView.VirtualScreen.Size).ToGui(position);
+        Position PositionToGui(Position position)
+        {
+            float guiZoom = renderView.GuiZoom;
+
+            // undo the extra gui scaling around the screen center
+            if (guiZoom > 0.0f && !Misc.FloatEqual(guiZoom, 1.0f))
+            {
+                float centerX = 0.5f * renderView.VirtualScreen.Size.Width;
+                float centerY = 0.5f * renderView.VirtualScreen.Size.Height;
+
+                position = new Position(Misc.Round(centerX + (position.X - centerX) / guiZoom),
+                    Misc.Round(centerY + (position.Y - centerY) / guiZoom));
+            }
+
+            return GuiScaling.For(renderView.VirtualScreen.Size).ToGui(position);
+        }
 
         public static Position PositionToGame(Position position, Render.IRenderView renderView)
         {
@@ -659,7 +674,15 @@ namespace Freeserf.UI
             return new Position(x, y);
         }
 
-        Size DeltaToGui(Size delta) => GuiScaling.For(renderView.VirtualScreen.Size).DeltaToGui(delta);
+        Size DeltaToGui(Size delta)
+        {
+            float guiZoom = renderView.GuiZoom;
+
+            if (guiZoom > 0.0f && !Misc.FloatEqual(guiZoom, 1.0f))
+                delta = new Size(Misc.Round(delta.Width / guiZoom), Misc.Round(delta.Height / guiZoom));
+
+            return GuiScaling.For(renderView.VirtualScreen.Size).DeltaToGui(delta);
+        }
 
         public static Size DeltaToGame(Size delta, Render.IRenderView renderView)
         {

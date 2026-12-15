@@ -245,6 +245,12 @@ namespace Freeserf
 
         public bool CanZoom => gui.CanZoom;
 
+        public float GuiZoom
+        {
+            get => context.GuiZoom;
+            set => context.GuiZoom = value;
+        }
+
         public float Zoom
         {
             get => context.Zoom;

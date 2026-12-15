@@ -35,6 +35,10 @@ namespace Freeserf.UI
         readonly Interface interf;
         readonly Render.IColoredRect background = null;
         readonly Render.ILayerSprite picture = null;
+        readonly Render.IColoredRect fade = null;
+        readonly System.Diagnostics.Stopwatch fadeTimer = new System.Diagnostics.Stopwatch();
+        const double FadeInSeconds = 1.5;
+        byte fadeAlpha = 255;
         readonly int pictureWidth;
         readonly int pictureHeight;
 
@@ -54,6 +58,10 @@ namespace Freeserf.UI
             picture = CreateSprite(interf.RenderView.SpriteFactory, pictureWidth, pictureHeight,
                 Data.Resource.TitleScreen, 0u, (byte)(TitleDisplayLayer + 1));
             picture.Layer = Layer;
+
+            // A black overlay in front of the picture which fades out (fade in of the picture).
+            fade = interf.RenderView.ColoredRectFactory.Create(0, 0, new Render.Color((byte)0, (byte)0, (byte)0, (byte)255), (byte)(TitleDisplayLayer + 2));
+            fade.Layer = Layer;
         }
 
         public override byte BaseDisplayLayer => TitleDisplayLayer;
@@ -66,14 +74,38 @@ namespace Freeserf.UI
             // borders outside of the 640x480 gui area.
             var screen = GuiScaling.For(interf.RenderView.VirtualScreen.Size).CoverScreen();
 
+            // Note: Resize before moving. The on-screen check of render nodes
+            // is done when they are moved and uses their current size.
+            background.Resize(screen.Size.Width, screen.Size.Height);
             background.X = screen.Position.X;
             background.Y = screen.Position.Y;
-            background.Resize(screen.Size.Width, screen.Size.Height);
             background.Visible = Displayed;
 
             picture.X = TotalX + (Width - pictureWidth) / 2;
             picture.Y = TotalY + (Height - pictureHeight) / 2;
             picture.Visible = Displayed;
+
+            fade.Resize(pictureWidth, pictureHeight);
+            fade.X = picture.X;
+            fade.Y = picture.Y;
+            fade.Color = new Render.Color((byte)0, (byte)0, (byte)0, fadeAlpha);
+            fade.Visible = Displayed && fadeAlpha > 0;
+        }
+
+        // Called every frame.
+        public void Update()
+        {
+            if (!Displayed || fadeAlpha == 0)
+                return;
+
+            double progress = fadeTimer.Elapsed.TotalSeconds / FadeInSeconds;
+            byte alpha = (byte)Math.Round(255.0 * (1.0 - Math.Clamp(progress, 0.0, 1.0)));
+
+            if (alpha != fadeAlpha)
+            {
+                fadeAlpha = alpha;
+                SetRedraw();
+            }
         }
 
         protected override void InternalHide()
@@ -82,12 +114,15 @@ namespace Freeserf.UI
 
             background.Visible = false;
             picture.Visible = false;
+            fade.Visible = false;
         }
 
         public void Show()
         {
             Displayed = true;
             Enabled = true;
+            fadeAlpha = 255;
+            fadeTimer.Restart();
 
             var music = Audio?.GetMusicPlayer();
 

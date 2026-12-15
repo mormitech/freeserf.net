@@ -121,6 +121,12 @@ namespace Freeserf.Renderer
             $"}}"
         };
 
+        public void UpdateMatrices(Matrix4 modelViewMatrix)
+        {
+            shaderProgram.SetInputMatrix(modelViewMatrixName, modelViewMatrix.ToArray(), true);
+            shaderProgram.SetInputMatrix(projectionMatrixName, State.CurrentProjectionMatrix.ToArray(), true);
+        }
+
         public void UpdateMatrices(bool zoom)
         {
             if (zoom)

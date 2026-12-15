@@ -42,6 +42,11 @@ namespace Freeserf.Renderer
         const int MinGLSLESVersion = 300;
         public static GL Gl { get; private set; } = null;
 
+        /// <summary>
+        /// Extra transformation of the gui layers (null = none). See Context.SetGuiZoom.
+        /// </summary>
+        public static Matrix4 GuiScaleMatrix { get; set; } = null;
+
         public static void Init(IGLContextSource contextSource)
         {
             Gl = GL.GetApi(contextSource);

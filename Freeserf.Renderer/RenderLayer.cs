@@ -93,6 +93,21 @@ namespace Freeserf.Renderer
             Layer != Layer.Minimap &&
             Layer != Layer.Cursor;
 
+        // The gui layers can be scaled as a whole (e.g. large start menu). The cursor is not scaled.
+        bool SupportGuiScale =>
+            Layer == Layer.Gui ||
+            Layer == Layer.GuiBuildings ||
+            Layer == Layer.GuiFont ||
+            Layer == Layer.Minimap;
+
+        void UpdateMatrices(ColorShader shader)
+        {
+            if (!SupportZoom && SupportGuiScale && State.GuiScaleMatrix != null)
+                shader.UpdateMatrices(State.GuiScaleMatrix * State.CurrentUnzoomedModelViewMatrix);
+            else
+                shader.UpdateMatrices(SupportZoom);
+        }
+
         public void Render()
         {
             if (!Visible || texture == null)
@@ -102,7 +117,7 @@ namespace Freeserf.Renderer
             {
                 var colorShader = ColorShader.Instance;
 
-                colorShader.UpdateMatrices(SupportZoom);
+                UpdateMatrices(colorShader);
                 colorShader.SetZ(Global.LayerBaseZ[layerIndex]);
 
                 renderBufferColorRects.Render();
@@ -122,7 +137,7 @@ namespace Freeserf.Renderer
                 shader = TextureShader.Instance;
             }
 
-            shader.UpdateMatrices(SupportZoom);
+            UpdateMatrices(shader);
 
             shader.SetSampler(0); // we use texture unit 0 -> see Gl.ActiveTexture below
             State.Gl.ActiveTexture(GLEnum.Texture0);

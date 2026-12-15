@@ -918,9 +918,10 @@ namespace Freeserf.UI
             base.InternalDraw();
 
             var screen = GuiScaling.For(interf.RenderView.VirtualScreen.Size).CoverScreen();
+            // Resize before moving (the on-screen check uses the current size).
+            startScreenBackdrop.Resize(screen.Size.Width, screen.Size.Height);
             startScreenBackdrop.X = screen.Position.X;
             startScreenBackdrop.Y = screen.Position.Y;
-            startScreenBackdrop.Resize(screen.Size.Width, screen.Size.Height);
             startScreenBackdrop.Visible = Displayed;
 
             checkBoxServerValues.Text = Strings.Setup_ServerValues;
