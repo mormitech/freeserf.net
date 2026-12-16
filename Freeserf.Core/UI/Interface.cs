@@ -1306,6 +1306,15 @@ namespace Freeserf.UI
             UpdateGuiTransform();
             UpdateResourceBar();
 
+            // Next-gen controls: the panel has an additional building sites button.
+            if (PanelBar != null && PanelBar.Extended != GetOption(Option.NextGenControls))
+            {
+                PanelBar.SetExtended(GetOption(Option.NextGenControls));
+                Layout();
+            }
+
+            PanelBar?.UpdateBuildingSitesButton(Viewport != null && Viewport.ShowPossibleBuilds);
+
             if (Game == null)
             {
                 return;
@@ -1811,7 +1820,7 @@ namespace Freeserf.UI
             PanelBar?.Update();
         }
 
-        const int PanelWidth = 352;
+        int PanelWidth => PanelBar?.PanelWidth ?? PanelBar.NormalWidth;
         const int PanelHeight = 40;
 
         // Popups and notifications can be dragged (next-gen controls). Their offset

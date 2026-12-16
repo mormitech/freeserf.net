@@ -110,6 +110,32 @@ namespace Freeserf.UI
         readonly Button[] panelButtons = new Button[5];
         readonly ButtonId[] panelButtonIds = new ButtonId[5];
         readonly Render.ILayerSprite[] background = new Render.ILayerSprite[20];
+
+        // Next-gen controls: an additional first button which shows or hides the
+        // possible building sites. The panel is wider then: the slot of the new
+        // button is inserted in front of the other buttons.
+        const int ExtraSlotX = 64;
+        const int ExtraSlotWidth = 48;
+        public const int NormalWidth = 352;
+        public const int ExtendedWidth = NormalWidth + ExtraSlotWidth;
+        // The new slot is a copy of the first one (wood strips above and below the
+        // button and the separator after it), so the wood continues like in the original.
+        static readonly int[] ExtraSlotLayout =
+        [
+            7, 64, 0,
+            8, 64, 36,
+            21, 96, 0,
+        ];
+        readonly Render.ILayerSprite[] extraBackground = new Render.ILayerSprite[3];
+        readonly Button buildingSitesButton = null;
+        readonly int[] gameSpeedButtonX = new int[5];
+
+        /// <summary>
+        /// True if the panel has the additional building sites button (next-gen controls).
+        /// </summary>
+        public bool Extended { get; private set; } = false;
+        public int PanelWidth => Extended ? ExtendedWidth : NormalWidth;
+        int SlotShift => Extended ? ExtraSlotWidth : 0;
         readonly Timer blinkTimer = new();
         bool blinkTrigger = false;
         readonly Render.IColoredRect playerColorIndicator = null;
@@ -142,7 +168,8 @@ namespace Freeserf.UI
             foreach (Button button in gameSpeedButtons)
             {
                 button.Enabled = IsGameSpeedButtonAvailable(index);
-                AddChild(button, 294 + 8 - button.Width, gameSpeedButtonY, button.Enabled);
+                gameSpeedButtonX[index] = 294 + 8 - button.Width;
+                AddChild(button, gameSpeedButtonX[index], gameSpeedButtonY, button.Enabled);
                 gameSpeedButtons[index].SetRelativeTextureAtlasOffset(offsets[index++], 0);
 
                 gameSpeedButtonY += 7;
@@ -204,6 +231,19 @@ namespace Freeserf.UI
 
             for (int i = 0; i < 5; ++i)
                 AddChild(panelButtons[i], 64 + i * 48, 4, true);
+
+            // building sites button (next-gen controls)
+            buildingSitesButton = new Button(interf, 32, 32, Data.Resource.Icon, Render.TextureAtlasManager.SitesButtonHiddenIcon, layerOffset);
+            buildingSitesButton.Clicked += BuildingSitesButton_Clicked;
+            AddChild(buildingSitesButton, ExtraSlotX, 4, false);
+
+            for (int i = 0; i < extraBackground.Length; ++i)
+            {
+                uint spriteIndex = (uint)ExtraSlotLayout[i * 3];
+                var spriteInfo = interf.RenderView.DataSource.GetSpriteInfo(Data.Resource.FrameBottom, spriteIndex);
+
+                extraBackground[i] = CreateSprite(interf.RenderView.SpriteFactory, spriteInfo.Width, spriteInfo.Height, Data.Resource.FrameBottom, spriteIndex, BaseDisplayLayer);
+            }
 
             // player color indicator
             playerColorIndicator = interf.RenderView.ColoredRectFactory.Create(Width + 2, Height + 1, Render.Color.Transparent, 0);
@@ -321,6 +361,8 @@ namespace Freeserf.UI
 
                 if (value)
                 {
+                    buildingSitesButton.Displayed = Extended;
+
                     foreach (var button in panelButtons)
                         button.Displayed = true;
 
@@ -361,6 +403,9 @@ namespace Freeserf.UI
             foreach (var bg in background)
                 bg.Visible = false;
 
+            foreach (var bg in extraBackground)
+                bg.Visible = false;
+
             playerColorIndicator.Visible = false;
         }
 
@@ -370,6 +415,67 @@ namespace Freeserf.UI
 
             foreach (var bg in background)
                 bg.DisplayLayer = BaseDisplayLayer;
+
+            foreach (var bg in extraBackground)
+                bg.DisplayLayer = BaseDisplayLayer;
+        }
+
+        /// <summary>
+        /// Adds or removes the building sites button (next-gen controls).
+        /// The interface has to update the layout afterwards as the width changes.
+        /// </summary>
+        public void SetExtended(bool extended)
+        {
+            if (Extended == extended)
+                return;
+
+            Extended = extended;
+
+            for (int i = 0; i < 5; ++i)
+                panelButtons[i].MoveTo(64 + i * 48 + SlotShift, 4);
+
+            for (int i = 0; i < gameSpeedButtons.Length; ++i)
+                gameSpeedButtons[i].MoveTo(gameSpeedButtonX[i] + SlotShift, 1 + i * 7);
+
+            for (int i = 0; i < notificationButtons.Length; ++i)
+                notificationButtons[i].MoveTo(294 + 10 + SlotShift, 1 + i * 7);
+
+            buildingSitesButton.Displayed = Extended && Displayed;
+
+            SetRedraw();
+        }
+
+        bool buildingSitesShown = false;
+
+        /// <summary>
+        /// Shows the state of the building sites on the button (bright castle when they are shown).
+        /// </summary>
+        public void UpdateBuildingSitesButton(bool shown)
+        {
+            if (buildingSitesShown == shown)
+                return;
+
+            buildingSitesShown = shown;
+            buildingSitesButton.SetSpriteIndex(shown ? Render.TextureAtlasManager.SitesButtonShownIcon : Render.TextureAtlasManager.SitesButtonHiddenIcon);
+        }
+
+        private void BuildingSitesButton_Clicked(object sender, Button.ClickEventArgs args)
+        {
+            var popup = interf.PopupBox;
+
+            // Like the special click of the build button: not while a popup is open or a road is being built.
+            if ((popup != null && popup.Displayed) || interf.IsBuildingRoad)
+            {
+                PlaySound(Freeserf.Audio.Audio.TypeSfx.NotAccepted);
+                return;
+            }
+
+            if (interf.AccessRights == Viewer.Access.Player)
+                interf.TogglePossibleBuilds();
+            else
+                interf.ResetPossibleBuilds();
+
+            PlaySound(Freeserf.Audio.Audio.TypeSfx.Click);
         }
 
         // Draw notification icon in action panel. 
@@ -419,10 +525,22 @@ namespace Freeserf.UI
             {
                 var bg = background[i];
 
+                int x = BackgroundLayout[i * 3 + 1];
+
                 bg.Layer = Layer;
-                bg.X = TotalX + BackgroundLayout[i * 3 + 1];
+                bg.X = TotalX + x + (x >= ExtraSlotX ? SlotShift : 0);
                 bg.Y = TotalY + BackgroundLayout[i * 3 + 2];
                 bg.Visible = Displayed;
+            }
+
+            for (int i = 0; i < extraBackground.Length; ++i)
+            {
+                var bg = extraBackground[i];
+
+                bg.Layer = Layer;
+                bg.X = TotalX + ExtraSlotLayout[i * 3 + 1];
+                bg.Y = TotalY + ExtraSlotLayout[i * 3 + 2];
+                bg.Visible = Displayed && Extended;
             }
         }
 

@@ -40,6 +40,82 @@ namespace Freeserf.Render
 
         public bool HasGuiType(Data.Resource type) => guiResourceOffsets.ContainsKey(type);
 
+        /// <summary>
+        /// The castle build symbol of the map (game object sprite) is also in the gui
+        /// atlas as icon with this index.
+        /// </summary>
+        public const uint SitesButtonShownIcon = 700u;
+        public const uint SitesButtonHiddenIcon = 701u;
+        const uint CastleSymbolSprite = 49u; // game object: castle build symbol of the map
+        const uint CastleButtonSprite = 5u; // panel button: build castle (made for the first slot)
+
+        /// <summary>
+        /// The building sites button: the round recess of the build castle button (made for
+        /// the first slot of the panel, so its corners continue the wood of that slot) with
+        /// the castle build symbol of the map, 1.5 times larger, in the middle. With a
+        /// brightness below 1 the symbol is darkened (building sites hidden).
+        /// </summary>
+        static Sprite CreateBuildingSitesButton(Sprite button, Sprite castle, float brightness)
+        {
+            const int size = 32;
+            const byte darkRed = 67, darkGreen = 35, darkBlue = 19; // color of the recess
+            var source = button.GetData();
+            var data = new byte[size * size * 4];
+            var castleData = castle.GetData();
+            int castleWidth = (int)castle.Width;
+            int castleHeight = (int)castle.Height;
+            int scaledWidth = castleWidth * 3 / 2;
+            int scaledHeight = castleHeight * 3 / 2;
+            int offsetX = (size - scaledWidth) / 2;
+            int offsetY = (size - scaledHeight) / 2 + 1;
+
+            for (int y = 0; y < size; ++y)
+            {
+                for (int x = 0; x < size; ++x)
+                {
+                    int index = (x + y * size) * 4;
+                    float dx = x - 16.0f;
+                    float dy = y - 15.5f;
+
+                    if (dx * dx + dy * dy < 13.5f * 13.5f)
+                    {
+                        // empty recess (BGRA)
+                        data[index + 0] = darkBlue;
+                        data[index + 1] = darkGreen;
+                        data[index + 2] = darkRed;
+                        data[index + 3] = 255;
+                    }
+                    else
+                    {
+                        System.Array.Copy(source, index, data, index, 4);
+                    }
+
+                    int sx = x - offsetX;
+                    int sy = y - offsetY;
+
+                    if (sx < 0 || sy < 0 || sx >= scaledWidth || sy >= scaledHeight)
+                        continue;
+
+                    int castleIndex = ((sx * 2 / 3) + (sy * 2 / 3) * castleWidth) * 4;
+
+                    if (castleData[castleIndex + 3] == 0)
+                        continue;
+
+                    data[index + 0] = Blend(castleData[castleIndex + 0], darkBlue, brightness);
+                    data[index + 1] = Blend(castleData[castleIndex + 1], darkGreen, brightness);
+                    data[index + 2] = Blend(castleData[castleIndex + 2], darkRed, brightness);
+                    data[index + 3] = 255;
+                }
+            }
+
+            return Sprite.CreateFromData(size, size, data);
+        }
+
+        static byte Blend(byte value, byte background, float factor)
+        {
+            return (byte)Math.Clamp((int)(value * factor + background * (1.0f - factor)), 0, 255);
+        }
+
         public uint GetGuiTypeOffset(Data.Resource type)
         {
             if (!guiResourceOffsets.ContainsKey(type))
@@ -522,6 +598,18 @@ namespace Freeserf.Render
             loadIcon.Add(14, 5, data.GetSprite(Data.Resource.Icon, 93u, color));
 
             AddSprite(Layer.Gui, guiResourceOffsets[Data.Resource.Icon] + 500u, loadIcon);
+
+            // the building sites button of the panel (next-gen controls), shown and hidden state
+            var castleButton = data.GetSprite(Data.Resource.PanelButton, CastleButtonSprite, color);
+            var castleSymbol = data.GetSprite(Data.Resource.GameObject, CastleSymbolSprite, color);
+
+            if (castleButton != null && castleSymbol != null)
+            {
+                AddSprite(Layer.Gui, guiResourceOffsets[Data.Resource.Icon] + SitesButtonShownIcon,
+                    CreateBuildingSitesButton(castleButton, castleSymbol, 1.0f));
+                AddSprite(Layer.Gui, guiResourceOffsets[Data.Resource.Icon] + SitesButtonHiddenIcon,
+                    CreateBuildingSitesButton(castleButton, castleSymbol, 0.4f));
+            }
 
             // Add additional colored player sprites for multiplayer games
             var youBaseSprite = data.GetSprite(Data.Resource.Icon,
