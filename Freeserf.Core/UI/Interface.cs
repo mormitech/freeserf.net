@@ -127,6 +127,8 @@ namespace Freeserf.UI
         public PanelBar PanelBar { get; private set; } = null;
         public PopupBox PopupBox { get; private set; } = null;
         public NotificationBox NotificationBox { get; private set; } = null;
+        readonly ResourceBar resourceBar = null;
+        readonly System.Diagnostics.Stopwatch resourceBarClock = System.Diagnostics.Stopwatch.StartNew();
         public Game Game { get; private set; } = null;
         public Random Random { get; private set; } = null;
         public TextRenderer TextRenderer { get; } = null;
@@ -174,6 +176,11 @@ namespace Freeserf.UI
             PanelBar = CreateInLayer(Freeserf.Layer.GuiPanel, () => new PanelBar(this));
             PanelBar.UnscaledGui = true;
             AddChild(PanelBar, 0, 0, false);
+
+            // The resource bar at the top right uses the same layer and scaling as the panel bar.
+            resourceBar = CreateInLayer(Freeserf.Layer.GuiPanel, () => new ResourceBar(this));
+            resourceBar.UnscaledGui = true;
+            AddChild(resourceBar, 0, 0, false);
 
             GameInitBox = initBox;
 
@@ -231,7 +238,8 @@ namespace Freeserf.UI
                 Ingame && GetOption(Option.NextGenControls))
             {
                 var panelEvent = ToBaseGuiEvent(e);
-                bool onPanel = PanelBar != null && PanelBar.Displayed && Contains(PanelBar, panelEvent.X, panelEvent.Y);
+                bool onPanel = (PanelBar != null && PanelBar.Displayed && Contains(PanelBar, panelEvent.X, panelEvent.Y)) ||
+                    (resourceBar != null && resourceBar.Displayed && Contains(resourceBar, panelEvent.X, panelEvent.Y));
 
                 if (!onPanel)
                 {
@@ -272,6 +280,10 @@ namespace Freeserf.UI
                     ignoreNextDelayedClick = e.Type == Event.Type.Click;
                     return true;
                 }
+
+                // Clicks on the resource bar don't reach the map.
+                if (resourceBar != null && resourceBar.Displayed && IsClickOnResourceBar(e, panelEvent))
+                    return true;
             }
 
             bool viewportActive = Ingame && Viewport != null;
@@ -1292,6 +1304,7 @@ namespace Freeserf.UI
             Votes?.Update();
             TitleScreen?.Update();
             UpdateGuiTransform();
+            UpdateResourceBar();
 
             if (Game == null)
             {
@@ -1909,6 +1922,32 @@ namespace Freeserf.UI
             }
         }
 
+        bool IsClickOnResourceBar(Event.EventArgs e, Event.EventArgs panelEvent)
+        {
+            bool click = e.Type == Event.Type.Click ||
+                         e.Type == Event.Type.DelayedClick ||
+                         e.Type == Event.Type.DoubleClick ||
+                         e.Type == Event.Type.SpecialClick;
+
+            return click && Contains(resourceBar, panelEvent.X, panelEvent.Y);
+        }
+
+        void UpdateResourceBar()
+        {
+            if (resourceBar == null)
+                return;
+
+            bool show = Ingame && Player != null && PanelBar != null && PanelBar.Displayed;
+
+            if (show && (!resourceBar.Displayed || resourceBarClock.ElapsedMilliseconds >= 250))
+            {
+                resourceBarClock.Restart();
+                resourceBar.UpdateValues(Player);
+            }
+
+            resourceBar.Displayed = show;
+        }
+
         static bool Contains(GuiObject box, int x, int y)
         {
             return x >= box.TotalX && y >= box.TotalY && x < box.TotalX + box.Width && y < box.TotalY + box.Height;
@@ -1922,6 +1961,16 @@ namespace Freeserf.UI
                 var baseScaling = GuiScaling.For(RenderView.VirtualScreen.Size);
                 PanelBar.MoveTo((baseScaling.LogicalWidth - PanelWidth) / 2, baseScaling.LogicalHeight - PanelHeight);
                 PanelBar.SetSize(PanelWidth, PanelHeight);
+            }
+
+            if (resourceBar != null)
+            {
+                // top right corner of the screen (also outside of the 640x480 base gui area)
+                var baseScaling = GuiScaling.For(RenderView.VirtualScreen.Size);
+                int borderX = baseScaling.Scale > 0.0f ? (int)Math.Floor(baseScaling.OffsetX / baseScaling.Scale) : 0;
+                int borderY = baseScaling.Scale > 0.0f ? (int)Math.Floor(baseScaling.OffsetY / baseScaling.Scale) : 0;
+                // one pixel away from the screen edges
+                resourceBar.MoveTo(baseScaling.LogicalWidth + borderX - ResourceBar.BarWidth - 1, -borderY + 1);
             }
 
             if (GameInitBox != null)
