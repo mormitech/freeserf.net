@@ -222,36 +222,62 @@ namespace Freeserf
             return distanceX * distanceX + distanceY * distanceY;
         }
 
+        // Highest drawing offset of a map position by its height (4 pixels per height step).
+        const int MaxHeightOffset = 4 * 31;
+
+        /// <summary>
+        /// Returns the map position whose drawn point (including the height) is the
+        /// nearest to the given pixel position.
+        ///
+        /// A map position of row r is drawn between y = r * TILE_HEIGHT - MaxHeightOffset
+        /// and y = r * TILE_HEIGHT. So every row which can contain the nearest position is
+        /// checked, with the positions left and right of the pixel position in each row.
+        /// </summary>
         public MapPos MapSpaceToTileSpace(int x, int y)
         {
             NormalizeMapPosition(ref x, ref y);
 
-            int row = (y / RenderMap.TILE_HEIGHT) % (int)map.Rows;
-            int column = ((x + row * RenderMap.TILE_WIDTH / 2) / RenderMap.TILE_WIDTH) % (int)map.Columns;
-            var position = map.Position((uint)column, (uint)row);
-            var mapPosition = TileSpaceToMapSpace(position);
-            bool down = map.RenderMap == null ? true : map.RenderMap.ScrollY % 2 == 0;
+            int firstRow = FloorDiv(y, RenderMap.TILE_HEIGHT) - 1;
+            int lastRow = FloorDiv(y + MaxHeightOffset, RenderMap.TILE_HEIGHT) + 1;
+            MapPos best = map.Position(0, 0);
+            double bestDistance = double.MaxValue;
 
-            if (mapPosition.Y > y)
-                mapPosition.Y -= (int)map.Rows * RenderMap.TILE_HEIGHT;
-
-            while (mapPosition.Y < y)
+            for (int row = firstRow; row <= lastRow; ++row)
             {
-                int height = (int)map.GetHeight(position);
+                // the column of the position left of x in this row
+                int column = FloorDiv(x + row * RenderMap.TILE_WIDTH / 2, RenderMap.TILE_WIDTH);
 
-                if (down)
-                    position = map.MoveDown(position);
-                else
-                    position = map.MoveDownRight(position);
+                for (int c = column - 1; c <= column + 2; ++c)
+                {
+                    var position = map.Position((uint)Wrap(c, (int)map.Columns), (uint)Wrap(row, (int)map.Rows));
+                    double distance = SquaredDistanceToMapPosition(position, x, y);
 
-                mapPosition.Y += RenderMap.TILE_HEIGHT - ((int)map.GetHeight(position) - height) * 4;
-
-                down = !down;
+                    if (distance < bestDistance)
+                    {
+                        bestDistance = distance;
+                        best = position;
+                    }
+                }
             }
 
-            // Search the 6 spots around the position and consider the position itself too.
-            return Enumerable.Range(0, 7).Select(offset => map.PositionAddSpirally(position, (uint)offset))
-                .OrderBy(tile => SquaredDistanceToMapPosition(tile, x, y)).First();
+            return best;
+        }
+
+        static int FloorDiv(int value, int divisor)
+        {
+            int result = value / divisor;
+
+            if (value % divisor != 0 && value < 0)
+                --result;
+
+            return result;
+        }
+
+        static int Wrap(int value, int size)
+        {
+            value %= size;
+
+            return value < 0 ? value + size : value;
         }
 
         public MapPos MapSpaceToTileSpace(Position position)
